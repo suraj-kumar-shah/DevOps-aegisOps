@@ -1,0 +1,137 @@
+---
+- name: Install Nagios 4, monitoring plugins, NRPE plugin, and Apache2
+  ansible.builtin.apt:
+    name: "{{ monitoring_packages }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+  tags:
+    - monitoring
+    - packages
+
+- name: Enable required Apache2 modules for Nagios 4 CGI and auth
+  ansible.builtin.command:
+    cmd: "a2enmod {{ item }}"
+  loop:
+    - cgi
+    - rewrite
+    - auth_basic
+    - authn_file
+    - authz_user
+  register: a2enmod_result
+  changed_when: "'Enabling module' in a2enmod_result.stdout"
+  notify: Restart apache2
+  tags:
+    - monitoring
+    - apache
+
+- name: Create Nagios htpasswd file for nagiosadmin
+  ansible.builtin.command:
+    cmd: "htpasswd -cb /etc/nagios4/htpasswd.users {{ nagios_admin_user }} {{ nagios_admin_pass }}"
+  args:
+    creates: /etc/nagios4/htpasswd.users
+  tags:
+    - monitoring
+    - auth
+
+- name: Ensure nagiosadmin password is up to date in htpasswd
+  ansible.builtin.command:
+    cmd: "htpasswd -b /etc/nagios4/htpasswd.users {{ nagios_admin_user }} {{ nagios_admin_pass }}"
+  changed_when: false
+  tags:
+    - monitoring
+    - auth
+
+- name: Set permissions on Nagios htpasswd file
+  ansible.builtin.file:
+    path: /etc/nagios4/htpasswd.users
+    owner: root
+    group: www-data
+    mode: "0640"
+  tags:
+    - monitoring
+    - auth
+
+- name: Configure Apache2 nagios4-cgi authentication
+  ansible.builtin.template:
+    src: nagios4-cgi.conf.j2
+    dest: /etc/apache2/conf-available/nagios4-cgi.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart apache2
+  tags:
+    - monitoring
+    - apache
+
+- name: Enable Apache2 nagios4-cgi configuration
+  ansible.builtin.command:
+    cmd: a2enconf nagios4-cgi
+  register: a2enconf_result
+  changed_when: "'Enabling conf' in a2enconf_result.stdout"
+  notify: Restart apache2
+  tags:
+    - monitoring
+    - apache
+
+- name: Ensure Nagios CGI authentication and nagiosadmin authorizations are enabled
+  ansible.builtin.lineinfile:
+    path: /etc/nagios4/cgi.cfg
+    regexp: "^{{ item.key }}="
+    line: "{{ item.key }}={{ item.value }}"
+  loop:
+    - { key: "use_authentication", value: "1" }
+    - { key: "authorized_for_system_information", value: "{{ nagios_admin_user }}" }
+    - { key: "authorized_for_configuration_information", value: "{{ nagios_admin_user }}" }
+    - { key: "authorized_for_system_commands", value: "{{ nagios_admin_user }}" }
+    - { key: "authorized_for_all_services", value: "{{ nagios_admin_user }}" }
+    - { key: "authorized_for_all_hosts", value: "{{ nagios_admin_user }}" }
+    - { key: "authorized_for_all_service_commands", value: "{{ nagios_admin_user }}" }
+    - { key: "authorized_for_all_host_commands", value: "{{ nagios_admin_user }}" }
+  notify: Restart nagios4
+  tags:
+    - monitoring
+    - nagios
+
+- name: Deploy AegisOps Nagios host and service configuration
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../nagios/aegisops_nodes.cfg"
+    dest: /etc/nagios4/conf.d/aegisops_nodes.cfg
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart nagios4
+  tags:
+    - monitoring
+    - nagios
+
+- name: Replace web-node IP placeholder in Nagios configuration
+  ansible.builtin.replace:
+    path: /etc/nagios4/conf.d/aegisops_nodes.cfg
+    regexp: "WEB_NODE_IP_PLACEHOLDER"
+    replace: "{{ web_node_ip }}"
+  notify: Restart nagios4
+  tags:
+    - monitoring
+    - nagios
+
+- name: Validate Nagios 4 configuration syntax
+  ansible.builtin.command:
+    cmd: /usr/sbin/nagios4 -v /etc/nagios4/nagios.cfg
+  changed_when: false
+  tags:
+    - monitoring
+    - nagios
+    - validate
+
+- name: Ensure Apache2 and Nagios 4 services are running and enabled
+  ansible.builtin.service:
+    name: "{{ item }}"
+    state: started
+    enabled: true
+  loop:
+    - apache2
+    - nagios4
+  tags:
+    - monitoring
+    - services

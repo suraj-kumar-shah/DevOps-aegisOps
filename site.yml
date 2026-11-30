@@ -1,0 +1,54 @@
+---
+- name: Play 1 - Common base setup across all AegisOps nodes
+  hosts: all
+  become: true
+  gather_facts: true
+  vars:
+    common_packages:
+      - curl
+      - wget
+      - unzip
+  roles:
+    - role: common
+      tags:
+        - common
+        - base
+
+- name: Play 2 - Configure Web Node with Nginx, Puppet hardening, and NRPE
+  hosts: webservers
+  become: true
+  gather_facts: true
+  vars:
+    webserver_packages:
+      - nginx
+      - puppet
+      - nagios-nrpe-server
+      - monitoring-plugins
+    puppet_env_dir: /etc/puppetlabs/code/environments/production
+    monitor_node_ip: "{{ hostvars[groups['monitoring'][0]]['ansible_default_ipv4']['address'] | default(hostvars[groups['monitoring'][0]]['private_ip']) }}"
+  roles:
+    - role: webserver
+      tags:
+        - webserver
+        - puppet
+        - nrpe
+
+- name: Play 3 - Configure Monitoring Node with Nagios 4 and Apache2
+  hosts: monitoring
+  become: true
+  gather_facts: true
+  vars:
+    monitoring_packages:
+      - nagios4
+      - monitoring-plugins
+      - nagios-nrpe-plugin
+      - apache2
+      - apache2-utils
+    nagios_admin_user: nagiosadmin
+    nagios_admin_pass: admin123
+    web_node_ip: "{{ hostvars[groups['webservers'][0]]['ansible_default_ipv4']['address'] | default(hostvars[groups['webservers'][0]]['private_ip']) }}"
+  roles:
+    - role: monitoring
+      tags:
+        - monitoring
+        - nagios

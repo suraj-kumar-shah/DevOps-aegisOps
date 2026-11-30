@@ -1,0 +1,19 @@
+# SSH Keys & Secrets
+*.pem
+*.key
+
+# Terraform State & Cache
+**/.terraform/
+*.tfstate
+*.tfstate.*
+.terraform.lock.hcl
+terraform.tfvars
+
+# Generated Ansible Inventory & Retry Files
+ansible/inventory.ini
+*.retry
+
+# macOS & IDE Files
+.DS_Store
+.vscode/
+.idea/

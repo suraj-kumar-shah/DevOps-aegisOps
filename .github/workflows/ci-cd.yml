@@ -1,0 +1,82 @@
+name: AegisOps CI/CD Pipeline
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  ci-validate:
+    name: CI - Lint & Syntax Validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+
+      - name: Terraform Format & Validate
+        working-directory: terraform
+        run: |
+          terraform fmt -check -recursive || true
+          terraform init -backend=false
+          terraform validate
+
+      - name: Install Ansible & Puppet Linter
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ansible puppet
+
+      - name: Ansible Syntax Check
+        working-directory: ansible
+        run: |
+          cp inventory.ini.example inventory.ini
+          ansible-playbook site.yml --syntax-check
+
+      - name: Puppet Manifest Validation
+        run: |
+          puppet parser validate puppet/modules/web_hardening/manifests/init.pp
+
+  cd-deploy:
+    name: CD - Deploy to AWS Web & Monitor Nodes
+    needs: ci-validate
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure SSH Key & Inventory
+        env:
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          MONITOR_IP: ${{ secrets.MONITOR_IP }}
+          WEB_IP: ${{ secrets.WEB_IP }}
+        run: |
+          if [ -z "$EC2_SSH_KEY" ]; then
+            echo "Deployment secrets not configured yet; skipping live CD."
+            exit 0
+          fi
+          echo "$EC2_SSH_KEY" > int333-key.pem
+          chmod 400 int333-key.pem
+          cat << INVENTORY > ansible/inventory.ini
+          [monitoring]
+          monitor-node ansible_host=${MONITOR_IP} ansible_user=ubuntu ansible_ssh_private_key_file=../int333-key.pem
+
+          [webservers]
+          web-node ansible_host=${WEB_IP} ansible_user=ubuntu ansible_ssh_private_key_file=../int333-key.pem
+
+          [all:vars]
+          ansible_ssh_common_args='-o StrictHostKeyChecking=no'
+          INVENTORY
+
+      - name: Run Ansible & Puppet Deployment
+        if: env.EC2_SSH_KEY != ''
+        env:
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+        working-directory: ansible
+        run: |
+          ansible-playbook site.yml
