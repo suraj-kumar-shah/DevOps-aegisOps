@@ -4,8 +4,7 @@
 
 # Terraform State & Cache
 **/.terraform/
-*.tfstate
-*.tfstate.*
+*.tfstate*
 .terraform.lock.hcl
 terraform.tfvars
 

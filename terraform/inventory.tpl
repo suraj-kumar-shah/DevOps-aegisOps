@@ -1,8 +1,8 @@
 [monitoring]
-monitor-node ansible_host=3.25.198.139 private_ip=172.31.34.254
+monitor-node ansible_host=${monitor_public_ip} private_ip=${monitor_private_ip}
 
 [webservers]
-web-node ansible_host=3.26.186.29 private_ip=172.31.33.22
+web-node ansible_host=${web_public_ip} private_ip=${web_private_ip}
 
 [all:vars]
 ansible_user=ubuntu
