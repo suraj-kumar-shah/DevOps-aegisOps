@@ -69,3 +69,68 @@
     enabled: true
   tags:
     - nrpe
+
+- name: Install Docker runtime
+  ansible.builtin.apt:
+    name: docker.io
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+  tags:
+    - webserver
+    - docker
+
+- name: Ensure Docker service is running and enabled
+  ansible.builtin.service:
+    name: docker
+    state: started
+    enabled: true
+  tags:
+    - webserver
+    - docker
+
+- name: Copy Docker microservice files to web-node
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../docker/"
+    dest: /opt/aegisops-docker/
+    owner: root
+    group: root
+    mode: preserve
+  register: docker_src_copy
+  tags:
+    - webserver
+    - docker
+
+- name: Check if aegisops-api container is already running
+  ansible.builtin.command:
+    cmd: docker ps --filter "name=^/aegisops-api$" --filter "status=running" -q
+  register: docker_running_check
+  changed_when: false
+  tags:
+    - webserver
+    - docker
+
+- name: Build aegisops-api Docker image
+  ansible.builtin.command:
+    cmd: docker build -t aegisops-api:latest /opt/aegisops-docker
+  when: docker_src_copy.changed or (docker_running_check.stdout | trim == "")
+  tags:
+    - webserver
+    - docker
+
+- name: Replace existing aegisops-api container if needed
+  ansible.builtin.command:
+    cmd: docker rm -f aegisops-api
+  when: docker_src_copy.changed or (docker_running_check.stdout | trim == "")
+  failed_when: false
+  tags:
+    - webserver
+    - docker
+
+- name: Run aegisops-api Docker container on port 8080
+  ansible.builtin.command:
+    cmd: docker run -d --name aegisops-api --restart always -p 8080:8080 aegisops-api:latest
+  when: docker_src_copy.changed or (docker_running_check.stdout | trim == "")
+  tags:
+    - webserver
+    - docker

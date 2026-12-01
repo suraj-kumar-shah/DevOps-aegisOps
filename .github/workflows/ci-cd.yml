@@ -41,6 +41,10 @@ jobs:
         run: |
           puppet parser validate puppet/modules/web_hardening/manifests/init.pp
 
+      - name: Docker Build Verification
+        run: |
+          docker build --no-cache -t aegisops-api:ci docker/
+
   cd-deploy:
     name: CD - Deploy to AWS Web & Monitor Nodes
     needs: ci-validate
