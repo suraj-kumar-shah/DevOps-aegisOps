@@ -9,3 +9,6 @@ ansible_user=ubuntu
 ansible_ssh_private_key_file=../int333-key.pem
 ansible_ssh_common_args=-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null
 ansible_python_interpreter=/usr/bin/python3
+
+[hybrid_nodes]
+local-ubuntu-node ansible_host=192.168.64.13 ansible_user=kaliubuntu
