@@ -129,7 +129,19 @@
 
 - name: Run aegisops-api Docker container on port 8080
   ansible.builtin.command:
-    cmd: docker run -d --name aegisops-api --restart always -p 8080:8080 aegisops-api:latest
+    cmd: >-
+      docker run -d --name aegisops-api --restart always
+      --pid=host
+      -p 8080:8080
+      -v /:/host/rootfs:ro
+      -v /etc/ssh:/host/etc/ssh:ro
+      -v /var/www/html:/host/var/www/html:ro
+      -v /etc/nginx:/host/etc/nginx:ro
+      -v /etc/puppetlabs:/host/etc/puppetlabs:ro
+      -v /run/systemd:/run/systemd
+      -v /run/dbus:/run/dbus
+      -v /sys/fs/cgroup:/sys/fs/cgroup:ro
+      aegisops-api:latest
   when: docker_src_copy.changed or (docker_running_check.stdout | trim == "")
   tags:
     - webserver

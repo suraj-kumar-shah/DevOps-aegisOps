@@ -3,27 +3,37 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AegisOps — Cloud Infrastructure Status</title>
+  <title>AegisOps — Real-Time DevOps &amp; Security Control Center</title>
   <style>
     :root {
-      --bg-page: #F8FAFC;
-      --bg-surface: #FFFFFF;
+      --bg-page: #FFFFFF;
+      --bg-card: #F8FAFC;
+      --bg-white: #FFFFFF;
       --bg-subtle: #F1F5F9;
       --border: #E2E8F0;
-      --border-soft: #F1F5F9;
+      --border-soft: #EEF2F6;
       --text-primary: #0F172A;
       --text-body: #475569;
       --text-muted: #64748B;
-      --green-dot: #10B981;
+      --green: #10B981;
       --green-bg: #ECFDF5;
       --green-text: #065F46;
       --green-border: #A7F3D0;
-      --blue-accent: #2563EB;
+      --amber: #F59E0B;
+      --amber-bg: #FFFBEB;
+      --amber-text: #92400E;
+      --amber-border: #FDE68A;
+      --red: #EF4444;
+      --red-bg: #FEF2F2;
+      --red-text: #991B1B;
+      --red-border: #FECACA;
+      --blue: #2563EB;
+      --blue-hover: #1D4ED8;
       --blue-bg: #EFF6FF;
       --blue-border: #BFDBFE;
-      --shadow-card: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
       --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      --font-mono: "JetBrains Mono", "SFMono-Regular", Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --font-mono: "JetBrains Mono", "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
     }
 
     * {
@@ -38,22 +48,21 @@
       color: var(--text-body);
       line-height: 1.5;
       -webkit-font-smoothing: antialiased;
-      -moz-osx-font-smoothing: grayscale;
     }
 
-    /* Top Navigation Header */
+    /* Sticky Topbar */
     .topbar {
-      background-color: var(--bg-surface);
+      background-color: var(--bg-white);
       border-bottom: 1px solid var(--border);
       position: sticky;
       top: 0;
-      z-index: 10;
+      z-index: 20;
     }
 
     .topbar-inner {
-      max-width: 1080px;
+      max-width: 1160px;
       margin: 0 auto;
-      padding: 1rem 1.5rem;
+      padding: 0.9rem 1.5rem;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -64,7 +73,7 @@
     .brand-group {
       display: flex;
       align-items: center;
-      gap: 0.875rem;
+      gap: 0.85rem;
     }
 
     .brand-logo {
@@ -84,20 +93,36 @@
       font-weight: 700;
       color: var(--text-primary);
       letter-spacing: -0.02em;
-      line-height: 1.25;
+      line-height: 1.2;
     }
 
     .brand-subtitle {
-      font-size: 0.8125rem;
+      font-size: 0.8rem;
       color: var(--text-muted);
-      font-weight: 400;
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+
+    .poll-chip {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      background-color: var(--bg-card);
+      border: 1px solid var(--border);
+      padding: 0.35rem 0.7rem;
+      border-radius: 8px;
     }
 
     .status-pill {
       display: inline-flex;
       align-items: center;
-      gap: 0.5rem;
-      padding: 0.375rem 0.875rem;
+      gap: 0.45rem;
+      padding: 0.35rem 0.8rem;
       border-radius: 9999px;
       background-color: var(--green-bg);
       border: 1px solid var(--green-border);
@@ -107,297 +132,448 @@
       white-space: nowrap;
     }
 
-    .status-dot {
+    .status-pill.is-warn {
+      background-color: var(--amber-bg);
+      border-color: var(--amber-border);
+      color: var(--amber-text);
+    }
+
+    .status-pill.is-err {
+      background-color: var(--red-bg);
+      border-color: var(--red-border);
+      color: var(--red-text);
+    }
+
+    .dot {
       width: 8px;
       height: 8px;
       border-radius: 50%;
-      background-color: var(--green-dot);
+      background-color: var(--green);
       box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.18);
       flex-shrink: 0;
     }
 
+    .is-warn .dot {
+      background-color: var(--amber);
+      box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.18);
+    }
+
+    .is-err .dot {
+      background-color: var(--red);
+      box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.18);
+    }
+
     /* Main Container */
     .container {
-      max-width: 1080px;
+      max-width: 1160px;
       margin: 0 auto;
-      padding: 2rem 1.5rem 3rem;
+      padding: 1.75rem 1.5rem 3rem;
       display: flex;
       flex-direction: column;
       gap: 1.5rem;
     }
 
     .card {
-      background-color: var(--bg-surface);
+      background-color: var(--bg-card);
       border: 1px solid var(--border);
       border-radius: 12px;
-      box-shadow: var(--shadow-card);
+      box-shadow: var(--shadow-sm);
     }
 
-    .section-heading {
-      font-size: 0.75rem;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      color: var(--text-muted);
-      margin-bottom: 0.75rem;
+    .card-white {
+      background-color: var(--bg-white);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: var(--shadow-sm);
     }
 
-    /* Hero Summary Banner */
-    .hero-card {
-      padding: 1.5rem 1.75rem;
+    .section-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 1.5rem;
+      gap: 0.75rem;
+      margin-bottom: 0.75rem;
       flex-wrap: wrap;
     }
 
-    .hero-copy h1 {
+    .section-label {
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+    }
+
+    /* Control Hero Banner */
+    .hero-panel {
+      padding: 1.4rem 1.6rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1.25rem;
+      flex-wrap: wrap;
+    }
+
+    .hero-info h1 {
       font-size: 1.375rem;
       font-weight: 700;
       color: var(--text-primary);
       letter-spacing: -0.025em;
-      margin-bottom: 0.35rem;
+      margin-bottom: 0.3rem;
     }
 
-    .hero-copy p {
-      font-size: 0.9375rem;
+    .hero-info p {
+      font-size: 0.9rem;
       color: var(--text-body);
-      max-width: 620px;
+      max-width: 610px;
     }
 
-    .hero-meta {
+    .hero-meta-row {
       display: flex;
       align-items: center;
-      gap: 0.625rem;
+      gap: 0.6rem;
+      margin-top: 0.75rem;
       flex-wrap: wrap;
     }
 
-    .meta-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.4rem;
-      padding: 0.4rem 0.75rem;
-      border-radius: 8px;
-      font-size: 0.8125rem;
-      font-weight: 500;
+    .meta-tag {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      padding: 0.25rem 0.6rem;
+      border-radius: 6px;
+      background-color: var(--bg-white);
       border: 1px solid var(--border);
-      background-color: var(--bg-page);
       color: var(--text-primary);
     }
 
-    .meta-badge--blue {
+    .meta-tag--blue {
       background-color: var(--blue-bg);
       border-color: var(--blue-border);
-      color: var(--blue-accent);
+      color: var(--blue);
       font-weight: 600;
     }
 
-    /* 3-Column Live Node Telemetry Grid */
-    .telemetry-grid {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 1rem;
-    }
-
-    .telemetry-card {
-      padding: 1.25rem 1.5rem;
-    }
-
-    .telemetry-label {
-      font-size: 0.6875rem;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      color: var(--text-muted);
-      margin-bottom: 0.5rem;
+    .hero-actions {
       display: flex;
       align-items: center;
-      justify-content: space-between;
+      gap: 0.75rem;
+      flex-wrap: wrap;
     }
 
-    .telemetry-value {
-      font-family: var(--font-mono);
-      font-size: 1rem;
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.625rem 1.05rem;
+      border-radius: 8px;
+      font-family: var(--font-sans);
+      font-size: 0.85rem;
       font-weight: 600;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+      text-decoration: none;
+    }
+
+    .btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background-color: var(--blue);
+      color: #FFFFFF;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background-color: var(--blue-hover);
+    }
+
+    .btn-secondary {
+      background-color: var(--bg-white);
       color: var(--text-primary);
-      word-break: break-word;
+      border-color: var(--border);
     }
 
-    .telemetry-tag {
-      font-family: var(--font-mono);
-      font-size: 0.6875rem;
-      color: var(--blue-accent);
-      background-color: var(--blue-bg);
-      border: 1px solid var(--blue-border);
-      padding: 0.1rem 0.45rem;
-      border-radius: 6px;
-      text-transform: none;
-      letter-spacing: 0;
+    .btn-secondary:hover:not(:disabled) {
+      background-color: var(--bg-subtle);
     }
 
-    /* 4-Stage DevOps Lifecycle Strip */
-    .lifecycle-grid {
+    /* Live Telemetry Bars Grid */
+    .metrics-grid {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 1rem;
     }
 
-    .stage-card {
-      padding: 1.25rem;
+    .metric-card {
+      padding: 1.2rem 1.3rem;
       display: flex;
       flex-direction: column;
-      gap: 0.5rem;
+      gap: 0.6rem;
     }
 
-    .stage-top {
+    .metric-top {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 0.5rem;
     }
 
-    .stage-step {
+    .metric-title {
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+    }
+
+    .metric-pct {
       font-family: var(--font-mono);
-      font-size: 0.75rem;
-      font-weight: 600;
-      color: var(--blue-accent);
-      background-color: var(--blue-bg);
-      border: 1px solid var(--blue-border);
-      padding: 0.15rem 0.5rem;
-      border-radius: 6px;
-    }
-
-    .stage-active {
-      font-size: 0.75rem;
-      font-weight: 600;
-      color: var(--green-text);
-      display: inline-flex;
-      align-items: center;
-      gap: 0.35rem;
-    }
-
-    .stage-active::before {
-      content: "";
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background-color: var(--green-dot);
-    }
-
-    .stage-title {
-      font-size: 0.9375rem;
+      font-size: 1.35rem;
       font-weight: 700;
       color: var(--text-primary);
-      margin-top: 0.25rem;
+      line-height: 1.2;
     }
 
-    .stage-desc {
-      font-size: 0.8125rem;
-      color: var(--text-body);
-    }
-
-    .stage-desc code {
+    .metric-sub {
       font-family: var(--font-mono);
       font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
       background-color: var(--bg-subtle);
-      color: var(--text-primary);
-      padding: 0.1rem 0.35rem;
-      border-radius: 4px;
-    }
-
-    /* Security & Configuration Compliance Table */
-    .table-card {
       overflow: hidden;
+      border: 1px solid var(--border-soft);
     }
 
-    .table-header {
-      padding: 1.125rem 1.5rem;
-      border-bottom: 1px solid var(--border);
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background-color: var(--blue);
+      transition: width 0.45s ease, background-color 0.3s ease;
+    }
+
+    .progress-fill.is-high {
+      background-color: var(--red);
+    }
+
+    .progress-fill.is-med {
+      background-color: var(--amber);
+    }
+
+    .progress-fill.is-ok {
+      background-color: var(--green);
+    }
+
+    /* Facter & Service Status Grid */
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+    }
+
+    .panel-box {
+      padding: 1.25rem 1.4rem;
+    }
+
+    .panel-title {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-bottom: 0.9rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .kv-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+    }
+
+    .kv-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 1rem;
+      padding-bottom: 0.55rem;
+      border-bottom: 1px solid var(--border-soft);
+      font-size: 0.85rem;
+    }
+
+    .kv-row:last-child {
+      padding-bottom: 0;
+      border-bottom: none;
+    }
+
+    .kv-key {
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .kv-val {
+      font-family: var(--font-mono);
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      text-align: right;
+      word-break: break-word;
+    }
+
+    .svc-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.65rem;
+    }
+
+    .svc-item {
+      background-color: var(--bg-white);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.65rem 0.8rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .svc-name {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .svc-badge {
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 0.15rem 0.5rem;
+      border-radius: 999px;
+      background-color: var(--green-bg);
+      color: var(--green-text);
+      border: 1px solid var(--green-border);
+      text-transform: uppercase;
+    }
+
+    .svc-badge.is-down {
+      background-color: var(--red-bg);
+      color: var(--red-text);
+      border-color: var(--red-border);
+    }
+
+    /* Tables (Fleet & Audit Log) */
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    .table-head {
+      padding: 1rem 1.4rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
       flex-wrap: wrap;
     }
 
-    .table-header h2 {
-      font-size: 1rem;
+    .table-head h2 {
+      font-size: 0.95rem;
       font-weight: 700;
       color: var(--text-primary);
-      letter-spacing: -0.015em;
     }
 
-    .table-header span {
-      font-size: 0.8125rem;
+    .table-head span {
+      font-size: 0.8rem;
       color: var(--text-muted);
     }
 
-    .compliance-table {
+    table.data-table {
       width: 100%;
       border-collapse: collapse;
       text-align: left;
     }
 
-    .compliance-table th {
-      padding: 0.75rem 1.5rem;
+    table.data-table th {
+      padding: 0.7rem 1.4rem;
       font-size: 0.6875rem;
-      font-weight: 600;
+      font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.08em;
       color: var(--text-muted);
-      background-color: var(--bg-page);
+      background-color: var(--bg-card);
       border-bottom: 1px solid var(--border);
     }
 
-    .compliance-table td {
-      padding: 0.95rem 1.5rem;
-      font-size: 0.875rem;
+    table.data-table td {
+      padding: 0.85rem 1.4rem;
+      font-size: 0.85rem;
       color: var(--text-body);
       border-bottom: 1px solid var(--border-soft);
       vertical-align: middle;
     }
 
-    .compliance-table tr:last-child td {
+    table.data-table tr:last-child td {
       border-bottom: none;
     }
 
-    .policy-name {
-      font-weight: 600;
+    .mono {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
       color: var(--text-primary);
     }
 
-    .policy-detail {
-      font-family: var(--font-mono);
-      font-size: 0.8125rem;
-      color: var(--text-body);
+    .node-link {
+      color: var(--blue);
+      font-weight: 600;
+      text-decoration: none;
     }
 
-    .compliance-badge {
+    .node-link:hover {
+      text-decoration: underline;
+    }
+
+    .pill-mini {
       display: inline-flex;
       align-items: center;
-      gap: 0.4rem;
-      padding: 0.25rem 0.65rem;
-      border-radius: 9999px;
+      gap: 0.35rem;
+      padding: 0.2rem 0.6rem;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
       background-color: var(--green-bg);
-      border: 1px solid var(--green-border);
       color: var(--green-text);
-      font-size: 0.75rem;
-      font-weight: 600;
+      border: 1px solid var(--green-border);
       white-space: nowrap;
     }
 
-    .compliance-badge::before {
-      content: "";
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background-color: var(--green-dot);
+    .pill-mini.is-warn {
+      background-color: var(--amber-bg);
+      color: var(--amber-text);
+      border-color: var(--amber-border);
+    }
+
+    .pill-mini.is-fail {
+      background-color: var(--red-bg);
+      color: var(--red-text);
+      border-color: var(--red-border);
+    }
+
+    .pill-mini.is-blue {
+      background-color: var(--blue-bg);
+      color: var(--blue);
+      border-color: var(--blue-border);
     }
 
     /* Footer */
     .footer {
-      max-width: 1080px;
+      max-width: 1160px;
       margin: 0 auto;
       padding: 1.25rem 1.5rem 2.25rem;
       border-top: 1px solid var(--border);
@@ -406,26 +582,25 @@
       justify-content: space-between;
       gap: 0.75rem;
       flex-wrap: wrap;
-      font-size: 0.8125rem;
+      font-size: 0.8rem;
       color: var(--text-muted);
     }
 
-    @media (max-width: 900px) {
-      .lifecycle-grid {
+    @media (max-width: 960px) {
+      .metrics-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
-      .telemetry-grid {
+      .two-col {
         grid-template-columns: 1fr;
       }
     }
 
-    @media (max-width: 560px) {
-      .lifecycle-grid {
+    @media (max-width: 580px) {
+      .metrics-grid {
         grid-template-columns: 1fr;
       }
-      .compliance-table th:nth-child(2),
-      .compliance-table td:nth-child(2) {
-        display: none;
+      .svc-grid {
+        grid-template-columns: 1fr;
       }
     }
   </style>
@@ -441,137 +616,221 @@
           </svg>
         </div>
         <div>
-          <div class="brand-title">AegisOps</div>
-          <div class="brand-subtitle">Cloud Infrastructure &amp; Configuration Management</div>
+          <div class="brand-title">AegisOps Control Center</div>
+          <div class="brand-subtitle">Real-Time DevOps &amp; Security Operations Platform</div>
         </div>
       </div>
 
-      <div class="status-pill" role="status" aria-live="polite">
-        <span class="status-dot"></span>
-        All Systems Operational
+      <div class="topbar-right">
+        <span class="poll-chip" id="last-polled">Last Polled: Connecting...</span>
+        <div class="status-pill" id="global-status-pill" role="status">
+          <span class="dot"></span>
+          <span id="global-status-text">All Systems Operational</span>
+        </div>
       </div>
     </div>
   </header>
 
   <main class="container">
-    <!-- Hero Summary Banner -->
-    <section class="card hero-card" aria-label="Node Summary">
-      <div class="hero-copy">
-        <h1>Automated Cloud Web Node</h1>
-        <p>Production Nginx workload hardened and continuously enforced via Puppet declarative state management, orchestrated with Ansible, and monitored by Nagios 4 + NRPE.</p>
+    <!-- Hero Operations Control Banner -->
+    <section class="card hero-panel" aria-label="Operations Controls">
+      <div class="hero-info">
+        <h1>Live Infrastructure Telemetry &amp; Security Ops</h1>
+        <p>Nginx serves static assets and reverse-proxies <code>/api/*</code> to the containerized Python telemetry &amp; CIS audit daemon while Puppet enforces baseline hardening.</p>
+        <div class="hero-meta-row">
+          <span class="meta-tag meta-tag--blue">ap-southeast-2 &bull; Sydney</span>
+          <span class="meta-tag" id="ssh-badge">SSH: Checking...</span>
+          <span class="meta-tag" id="index-hash-badge">Index SHA-256: Checking...</span>
+        </div>
       </div>
-      <div class="hero-meta">
-        <span class="meta-badge meta-badge--blue">ap-southeast-2 &bull; Sydney</span>
-        <span class="meta-badge">Compliance: Enforced</span>
-      </div>
-    </section>
 
-    <!-- 3-Column Live Node Telemetry Grid -->
-    <section aria-label="Live Node Telemetry">
-      <div class="section-heading">Live Node Telemetry (Facter)</div>
-      <div class="telemetry-grid">
-        <article class="card telemetry-card">
-          <div class="telemetry-label">
-            <span>NODE HOSTNAME</span>
-            <span class="telemetry-tag">facter</span>
-          </div>
-          <div class="telemetry-value"><%= $facts['networking']['hostname'] %></div>
-        </article>
-
-        <article class="card telemetry-card">
-          <div class="telemetry-label">
-            <span>PRIVATE IP ADDRESS</span>
-            <span class="telemetry-tag">facter</span>
-          </div>
-          <div class="telemetry-value"><%= $facts['networking']['ip'] %></div>
-        </article>
-
-        <article class="card telemetry-card">
-          <div class="telemetry-label">
-            <span>OPERATING SYSTEM</span>
-            <span class="telemetry-tag">facter</span>
-          </div>
-          <div class="telemetry-value"><%= $facts['os']['distro']['description'] %></div>
-        </article>
+      <div class="hero-actions">
+        <button type="button" class="btn btn-primary" id="btn-audit">
+          Run Live Security Audit
+        </button>
+        <button type="button" class="btn btn-secondary" id="btn-stress">
+          Trigger 5s CPU Load Test
+        </button>
+        <a class="btn btn-secondary" href="http://16.178.141.71/nagios4/" target="_blank" rel="noopener noreferrer">
+          Open Nagios 4 &rarr;
+        </a>
       </div>
     </section>
 
-    <!-- 4-Stage DevOps Lifecycle Architecture Strip -->
-    <section aria-label="DevOps Lifecycle Architecture">
-      <div class="section-heading">DevOps Lifecycle Architecture</div>
-      <div class="lifecycle-grid">
-        <article class="card stage-card">
-          <div class="stage-top">
-            <span class="stage-step">01 &bull; Provision</span>
-            <span class="stage-active">Active</span>
+    <!-- Live 4-Column Telemetry Bars -->
+    <section aria-label="Live Resource Telemetry">
+      <div class="section-head">
+        <span class="section-label">Live Host Telemetry (3s Polling)</span>
+        <span class="mono" id="loadavg-text">Load Avg: -- / -- / --</span>
+      </div>
+
+      <div class="metrics-grid">
+        <article class="card metric-card">
+          <div class="metric-top">
+            <span class="metric-title">CPU Utilization</span>
+            <span class="pill-mini is-blue" id="cpu-cores-badge">-- vCPU</span>
           </div>
-          <h3 class="stage-title">Terraform</h3>
-          <p class="stage-desc">AWS EC2 &amp; VPC Security Provisioning</p>
+          <div class="metric-pct" id="cpu-pct">--%</div>
+          <div class="progress-track">
+            <div class="progress-fill is-ok" id="cpu-bar"></div>
+          </div>
+          <div class="metric-sub" id="cpu-sub">1m load: --</div>
         </article>
 
-        <article class="card stage-card">
-          <div class="stage-top">
-            <span class="stage-step">02 &bull; Orchestrate</span>
-            <span class="stage-active">Active</span>
+        <article class="card metric-card">
+          <div class="metric-top">
+            <span class="metric-title">Memory Usage</span>
+            <span class="pill-mini" id="mem-state-badge">Live</span>
           </div>
-          <h3 class="stage-title">Ansible</h3>
-          <p class="stage-desc">Zero-Touch Playbook Orchestration</p>
+          <div class="metric-pct" id="mem-pct">--%</div>
+          <div class="progress-track">
+            <div class="progress-fill" id="mem-bar"></div>
+          </div>
+          <div class="metric-sub" id="mem-sub">-- MB / -- MB</div>
         </article>
 
-        <article class="card stage-card">
-          <div class="stage-top">
-            <span class="stage-step">03 &bull; Enforce</span>
-            <span class="stage-active">Active</span>
+        <article class="card metric-card">
+          <div class="metric-top">
+            <span class="metric-title">Root Disk (/)</span>
+            <span class="pill-mini">EBS gp3</span>
           </div>
-          <h3 class="stage-title">Puppet</h3>
-          <p class="stage-desc">Declarative State &amp; Drift Remediation (<code>class web_hardening</code>)</p>
+          <div class="metric-pct" id="disk-pct">--%</div>
+          <div class="progress-track">
+            <div class="progress-fill" id="disk-bar"></div>
+          </div>
+          <div class="metric-sub" id="disk-sub">-- GB / -- GB</div>
         </article>
 
-        <article class="card stage-card">
-          <div class="stage-top">
-            <span class="stage-step">04 &bull; Observe</span>
-            <span class="stage-active">Active</span>
+        <article class="card metric-card">
+          <div class="metric-top">
+            <span class="metric-title">System Uptime</span>
+            <span class="pill-mini">Live Tick</span>
           </div>
-          <h3 class="stage-title">Nagios 4 + NRPE</h3>
-          <p class="stage-desc">Real-Time Health &amp; Resource Monitoring</p>
+          <div class="metric-pct" id="uptime-text">--d --h --m --s</div>
+          <div class="progress-track">
+            <div class="progress-fill is-ok" style="width: 100%;"></div>
+          </div>
+          <div class="metric-sub" id="ports-sub">Listening Ports: --</div>
         </article>
       </div>
     </section>
 
-    <!-- Security & Configuration Compliance Checklist Table -->
-    <section class="card table-card" aria-label="Security and Configuration Compliance">
-      <div class="table-header">
-        <h2>Security &amp; Configuration Compliance</h2>
-        <span>4 enforced baseline controls</span>
+    <!-- Facter Telemetry + Live Systemd Services -->
+    <section class="two-col" aria-label="Node Identity and Services">
+      <article class="card panel-box">
+        <div class="panel-title">
+          <span>Puppet Facter Identity</span>
+          <span class="pill-mini is-blue">class web_hardening</span>
+        </div>
+        <div class="kv-list">
+          <div class="kv-row">
+            <span class="kv-key">Node Hostname</span>
+            <span class="kv-val"><%= $facts['networking']['hostname'] %></span>
+          </div>
+          <div class="kv-row">
+            <span class="kv-key">Private IP Address</span>
+            <span class="kv-val"><%= $facts['networking']['ip'] %></span>
+          </div>
+          <div class="kv-row">
+            <span class="kv-key">Operating System</span>
+            <span class="kv-val"><%= $facts['os']['distro']['description'] %></span>
+          </div>
+          <div class="kv-row">
+            <span class="kv-key">API Container ID</span>
+            <span class="kv-val" id="api-container-host">--</span>
+          </div>
+        </div>
+      </article>
+
+      <article class="card panel-box">
+        <div class="panel-title">
+          <span>Live Systemd Service Health</span>
+          <span class="pill-mini" id="svc-summary-pill">Checking...</span>
+        </div>
+        <div class="svc-grid">
+          <div class="svc-item">
+            <span class="svc-name">nginx</span>
+            <span class="svc-badge" id="svc-nginx">--</span>
+          </div>
+          <div class="svc-item">
+            <span class="svc-name">docker</span>
+            <span class="svc-badge" id="svc-docker">--</span>
+          </div>
+          <div class="svc-item">
+            <span class="svc-name">ssh</span>
+            <span class="svc-badge" id="svc-ssh">--</span>
+          </div>
+          <div class="svc-item">
+            <span class="svc-name">nagios-nrpe-server</span>
+            <span class="svc-badge" id="svc-nrpe">--</span>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- Hybrid Fleet Inventory Panel -->
+    <section class="card-white table-wrap" aria-label="Hybrid Fleet Inventory">
+      <div class="table-head">
+        <h2>Hybrid Fleet Inventory</h2>
+        <span>3 managed nodes across AWS ap-southeast-2 &amp; local hybrid environment</span>
       </div>
-      <table class="compliance-table">
+      <table class="data-table">
         <thead>
           <tr>
-            <th>Control</th>
-            <th>Verification Detail</th>
-            <th>Status</th>
+            <th>Node Name</th>
+            <th>Environment</th>
+            <th>IP Address</th>
+            <th>Workloads &amp; Roles</th>
+            <th>Endpoint / Console</th>
           </tr>
         </thead>
         <tbody>
           <tr>
-            <td class="policy-name">Nginx Web Server</td>
-            <td class="policy-detail">Package &amp; Service Active</td>
-            <td><span class="compliance-badge">Enforced by Puppet</span></td>
+            <td class="mono"><strong>web-node</strong></td>
+            <td><span class="pill-mini is-blue">AWS EC2 (t3.micro)</span></td>
+            <td class="mono">16.178.138.175</td>
+            <td>Nginx Proxy, Puppet Hardening, Docker API (:8080), NRPE</td>
+            <td><a class="node-link" href="/api/telemetry" target="_blank" rel="noopener noreferrer">/api/telemetry</a></td>
           </tr>
           <tr>
-            <td class="policy-name">Web Dashboard Content</td>
-            <td class="policy-detail">SHA-256 Checksum Verified</td>
-            <td><span class="compliance-badge">Drift Protected</span></td>
+            <td class="mono"><strong>monitor-node</strong></td>
+            <td><span class="pill-mini is-blue">AWS EC2 (t3.micro)</span></td>
+            <td class="mono">16.178.141.71</td>
+            <td>Nagios 4 Server, Apache2 CGI, NRPE Poller</td>
+            <td><a class="node-link" href="http://16.178.141.71/nagios4/" target="_blank" rel="noopener noreferrer">http://16.178.141.71/nagios4/</a></td>
           </tr>
           <tr>
-            <td class="policy-name">SSH Daemon Hardening</td>
-            <td class="policy-detail">PermitRootLogin no</td>
-            <td><span class="compliance-badge">Compliant</span></td>
+            <td class="mono"><strong>local-ubuntu-node</strong></td>
+            <td><span class="pill-mini">Hybrid Edge VM</span></td>
+            <td class="mono">192.168.64.13</td>
+            <td>Local Staging / Hybrid Verification Target</td>
+            <td class="mono">SSH / Ansible Ready</td>
           </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- Operations & Incident Audit Log -->
+    <section class="card-white table-wrap" aria-label="Operations and Incident Audit Log">
+      <div class="table-head">
+        <h2>Operations &amp; Incident Audit Log</h2>
+        <span id="audit-summary-text">Click &ldquo;Run Live Security Audit&rdquo; or &ldquo;Trigger 5s CPU Load Test&rdquo; to record live events</span>
+      </div>
+      <table class="data-table">
+        <thead>
           <tr>
-            <td class="policy-name">Nagios NRPE Agent</td>
-            <td class="policy-detail">Port 5666 Active</td>
-            <td><span class="compliance-badge">Monitored</span></td>
+            <th>Timestamp (UTC)</th>
+            <th>Control / Event</th>
+            <th>Result</th>
+            <th>Verification Detail</th>
+          </tr>
+        </thead>
+        <tbody id="audit-log-body">
+          <tr>
+            <td class="mono">--:--:--</td>
+            <td>Telemetry Stream Initialized</td>
+            <td><span class="pill-mini is-blue">READY</span></td>
+            <td>Waiting for first live telemetry sample from <code>/api/telemetry</code>...</td>
           </tr>
         </tbody>
       </table>
@@ -579,8 +838,267 @@
   </main>
 
   <footer class="footer">
-    <span>AegisOps Infrastructure Platform &bull; INT333 Automated Configuration Management</span>
-    <span>Provisioned on AWS EC2 (t3.micro)</span>
+    <span>AegisOps Real-Time Operations Control Center &bull; INT333 Automated Cloud Infrastructure</span>
+    <span>Terraform + Ansible + Puppet + Docker + Nagios 4</span>
   </footer>
+
+  <script>
+    (function () {
+      var uptimeSeconds = null;
+      var pollTimer = null;
+      var firstTelemetryLogged = false;
+
+      var elLastPolled = document.getElementById("last-polled");
+      var elGlobalPill = document.getElementById("global-status-pill");
+      var elGlobalText = document.getElementById("global-status-text");
+      var elSshBadge = document.getElementById("ssh-badge");
+      var elIndexBadge = document.getElementById("index-hash-badge");
+      var elLoadAvg = document.getElementById("loadavg-text");
+
+      var elCpuCores = document.getElementById("cpu-cores-badge");
+      var elCpuPct = document.getElementById("cpu-pct");
+      var elCpuBar = document.getElementById("cpu-bar");
+      var elCpuSub = document.getElementById("cpu-sub");
+
+      var elMemPct = document.getElementById("mem-pct");
+      var elMemBar = document.getElementById("mem-bar");
+      var elMemSub = document.getElementById("mem-sub");
+
+      var elDiskPct = document.getElementById("disk-pct");
+      var elDiskBar = document.getElementById("disk-bar");
+      var elDiskSub = document.getElementById("disk-sub");
+
+      var elUptime = document.getElementById("uptime-text");
+      var elPortsSub = document.getElementById("ports-sub");
+      var elContainerHost = document.getElementById("api-container-host");
+      var elSvcSummary = document.getElementById("svc-summary-pill");
+
+      var elBtnAudit = document.getElementById("btn-audit");
+      var elBtnStress = document.getElementById("btn-stress");
+      var elAuditSummary = document.getElementById("audit-summary-text");
+      var elAuditBody = document.getElementById("audit-log-body");
+
+      function formatUptime(totalSec) {
+        var s = Math.max(0, Math.floor(totalSec));
+        var d = Math.floor(s / 86400);
+        s %= 86400;
+        var h = Math.floor(s / 3600);
+        s %= 3600;
+        var m = Math.floor(s / 60);
+        var sec = s % 60;
+        return d + "d " + String(h).padStart(2, "0") + "h " + String(m).padStart(2, "0") + "m " + String(sec).padStart(2, "0") + "s";
+      }
+
+      function setBar(el, pct) {
+        var clamped = Math.max(0, Math.min(100, pct));
+        el.style.width = clamped + "%";
+        el.classList.remove("is-ok", "is-med", "is-high");
+        if (clamped >= 80) {
+          el.classList.add("is-high");
+        } else if (clamped >= 55) {
+          el.classList.add("is-med");
+        } else {
+          el.classList.add("is-ok");
+        }
+      }
+
+      function updateServiceBadge(id, status) {
+        var el = document.getElementById(id);
+        if (!el) return;
+        el.textContent = status;
+        if (status === "active") {
+          el.classList.remove("is-down");
+        } else {
+          el.classList.add("is-down");
+        }
+      }
+
+      function appendLogRow(timestamp, title, statusText, statusClass, detail) {
+        if (elAuditBody.rows.length === 1 && elAuditBody.rows[0].cells[0].textContent === "--:--:--") {
+          elAuditBody.innerHTML = "";
+        }
+        var tr = document.createElement("tr");
+
+        var tdTime = document.createElement("td");
+        tdTime.className = "mono";
+        tdTime.textContent = timestamp;
+
+        var tdTitle = document.createElement("td");
+        tdTitle.innerHTML = "<strong></strong>";
+        tdTitle.firstChild.textContent = title;
+
+        var tdStatus = document.createElement("td");
+        var span = document.createElement("span");
+        span.className = "pill-mini " + (statusClass || "");
+        span.textContent = statusText;
+        tdStatus.appendChild(span);
+
+        var tdDetail = document.createElement("td");
+        tdDetail.className = "mono";
+        tdDetail.textContent = detail;
+
+        tr.appendChild(tdTime);
+        tr.appendChild(tdTitle);
+        tr.appendChild(tdStatus);
+        tr.appendChild(tdDetail);
+
+        elAuditBody.insertBefore(tr, elAuditBody.firstChild);
+        while (elAuditBody.rows.length > 20) {
+          elAuditBody.removeChild(elAuditBody.lastChild);
+        }
+      }
+
+      function shortUtcTime(iso) {
+        try {
+          return new Date(iso).toISOString().slice(11, 19) + " UTC";
+        } catch (e) {
+          return new Date().toISOString().slice(11, 19) + " UTC";
+        }
+      }
+
+      function renderTelemetry(data) {
+        elLastPolled.textContent = "Last Polled: " + new Date().toLocaleTimeString();
+
+        var cpuPct = data.cpu.percent;
+        elCpuCores.textContent = data.cpu.cores + " vCPU";
+        elCpuPct.textContent = cpuPct.toFixed(1) + "%";
+        setBar(elCpuBar, cpuPct);
+        elCpuSub.textContent = "1m load: " + data.cpu.load_1m.toFixed(2) + (data.stress_active ? " (STRESS ACTIVE)" : "");
+        elLoadAvg.textContent = "Load Avg: " + data.cpu.load_1m.toFixed(2) + " / " + data.cpu.load_5m.toFixed(2) + " / " + data.cpu.load_15m.toFixed(2);
+
+        elMemPct.textContent = data.memory.percent.toFixed(1) + "%";
+        setBar(elMemBar, data.memory.percent);
+        elMemSub.textContent = data.memory.used_mb + " MB / " + data.memory.total_mb + " MB";
+
+        elDiskPct.textContent = data.disk.percent.toFixed(1) + "%";
+        setBar(elDiskBar, data.disk.percent);
+        elDiskSub.textContent = data.disk.used_gb + " GB / " + data.disk.total_gb + " GB";
+
+        uptimeSeconds = data.uptime.seconds;
+        elUptime.textContent = formatUptime(uptimeSeconds);
+        elPortsSub.textContent = "Listening Ports: " + (data.security.listening_ports.join(", ") || "--");
+        elContainerHost.textContent = data.hostname || "--";
+
+        var svcs = data.services || {};
+        updateServiceBadge("svc-nginx", svcs["nginx"] || "unknown");
+        updateServiceBadge("svc-docker", svcs["docker"] || "unknown");
+        updateServiceBadge("svc-ssh", svcs["ssh"] || "unknown");
+        updateServiceBadge("svc-nrpe", svcs["nagios-nrpe-server"] || "unknown");
+
+        var allActive = ["nginx", "docker", "ssh", "nagios-nrpe-server"].every(function (k) {
+          return svcs[k] === "active";
+        });
+
+        elSvcSummary.textContent = allActive ? "4 / 4 Active" : "Degraded";
+        elSvcSummary.className = allActive ? "pill-mini" : "pill-mini is-fail";
+
+        elGlobalPill.classList.remove("is-warn", "is-err");
+        if (allActive && data.security.ssh.compliant) {
+          elGlobalText.textContent = data.stress_active ? "Operational (CPU Stress Test)" : "All Systems Operational";
+        } else {
+          elGlobalPill.classList.add("is-warn");
+          elGlobalText.textContent = "Attention Required";
+        }
+
+        elSshBadge.textContent = "SSH: " + (data.security.ssh.compliant ? "PermitRootLogin no" : "Non-Compliant");
+        elIndexBadge.textContent = "Index SHA-256: " + (data.security.web_index.sha256_short || "missing");
+
+        if (!firstTelemetryLogged) {
+          firstTelemetryLogged = true;
+          appendLogRow(
+            shortUtcTime(data.timestamp),
+            "Live Telemetry Connected",
+            "PASS",
+            "",
+            "CPU " + cpuPct.toFixed(1) + "% | RAM " + data.memory.used_mb + "/" + data.memory.total_mb + " MB | Services 4/4 active"
+          );
+        }
+      }
+
+      function fetchTelemetry() {
+        fetch("/api/telemetry", { cache: "no-store" })
+          .then(function (res) {
+            if (!res.ok) throw new Error("HTTP " + res.status);
+            return res.json();
+          })
+          .then(renderTelemetry)
+          .catch(function (err) {
+            elGlobalPill.classList.remove("is-warn");
+            elGlobalPill.classList.add("is-err");
+            elGlobalText.textContent = "Telemetry API Unreachable";
+            elLastPolled.textContent = "Poll Failed: " + err.message;
+          });
+      }
+
+      elBtnAudit.addEventListener("click", function () {
+        elBtnAudit.disabled = true;
+        elBtnAudit.textContent = "Running Audit...";
+        fetch("/api/audit", { method: "POST" })
+          .then(function (res) {
+            if (!res.ok) throw new Error("HTTP " + res.status);
+            return res.json();
+          })
+          .then(function (report) {
+            var s = report.summary;
+            elAuditSummary.textContent =
+              report.audit_id + ": " + s.passed + "/" + s.total + " passed (" + s.score_percent + "% compliance)";
+            var ts = shortUtcTime(report.timestamp);
+            report.checks.slice().reverse().forEach(function (chk) {
+              var cls = chk.status === "PASS" ? "" : chk.status === "WARN" ? "is-warn" : "is-fail";
+              appendLogRow(ts, "[" + chk.id + "] " + chk.control, chk.status, cls, chk.detail);
+            });
+          })
+          .catch(function (err) {
+            appendLogRow(shortUtcTime(), "Security Audit Execution", "FAIL", "is-fail", err.message);
+          })
+          .finally(function () {
+            elBtnAudit.disabled = false;
+            elBtnAudit.textContent = "Run Live Security Audit";
+          });
+      });
+
+      elBtnStress.addEventListener("click", function () {
+        elBtnStress.disabled = true;
+        elBtnStress.textContent = "Running 5s CPU Load...";
+        fetch("/api/stress", { method: "POST" })
+          .then(function (res) {
+            if (!res.ok) throw new Error("HTTP " + res.status);
+            return res.json();
+          })
+          .then(function (resData) {
+            appendLogRow(
+              shortUtcTime(resData.timestamp),
+              "5s CPU Load Test",
+              resData.status === "started" ? "ACTIVE" : "INFO",
+              "is-warn",
+              resData.message
+            );
+            fetchTelemetry();
+            var fastPoll = setInterval(fetchTelemetry, 1000);
+            setTimeout(function () {
+              clearInterval(fastPoll);
+              elBtnStress.disabled = false;
+              elBtnStress.textContent = "Trigger 5s CPU Load Test";
+              fetchTelemetry();
+            }, 6500);
+          })
+          .catch(function (err) {
+            appendLogRow(shortUtcTime(), "5s CPU Load Test", "FAIL", "is-fail", err.message);
+            elBtnStress.disabled = false;
+            elBtnStress.textContent = "Trigger 5s CPU Load Test";
+          });
+      });
+
+      setInterval(function () {
+        if (uptimeSeconds !== null) {
+          uptimeSeconds += 1;
+          elUptime.textContent = formatUptime(uptimeSeconds);
+        }
+      }, 1000);
+
+      fetchTelemetry();
+      pollTimer = setInterval(fetchTelemetry, 3000);
+    })();
+  </script>
 </body>
 </html>
