@@ -20,6 +20,15 @@ class web_hardening {
     notify  => Service['nginx'],
   }
 
+  file { '/var/www/html/managed_policy.conf':
+    ensure  => file,
+    owner   => 'root',
+    group   => 'root',
+    mode    => '0644',
+    content => "# Managed by Puppet (class web_hardening)\nAEGISOPS_POLICY_STATE=ENFORCED\nSSH_ROOT_LOGIN=disabled\nNGINX_PROXY_ACTIVE=true\nDRIFT_PROTECTION=enabled\n",
+    require => Package['nginx'],
+  }
+
   file { '/etc/nginx/sites-available/default':
     ensure  => file,
     owner   => 'root',

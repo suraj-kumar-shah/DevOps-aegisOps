@@ -131,11 +131,12 @@
   ansible.builtin.command:
     cmd: >-
       docker run -d --name aegisops-api --restart always
+      --privileged
       --pid=host
       -p 8080:8080
       -v /:/host/rootfs:ro
       -v /etc/ssh:/host/etc/ssh:ro
-      -v /var/www/html:/host/var/www/html:ro
+      -v /var/www/html:/host/var/www/html
       -v /etc/nginx:/host/etc/nginx:ro
       -v /etc/puppetlabs:/host/etc/puppetlabs:ro
       -v /run/systemd:/run/systemd

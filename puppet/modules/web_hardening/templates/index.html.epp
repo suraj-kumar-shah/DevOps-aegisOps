@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AegisOps — Real-Time DevOps &amp; Security Control Center</title>
+  <title>AegisOps — Chaos, Hybrid Fleet &amp; Self-Healing Control Center</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
   <style>
     :root {
       --bg-page: #FFFFFF;
@@ -24,6 +25,7 @@
       --amber-text: #92400E;
       --amber-border: #FDE68A;
       --red: #EF4444;
+      --red-dark: #DC2626;
       --red-bg: #FEF2F2;
       --red-text: #991B1B;
       --red-border: #FECACA;
@@ -56,13 +58,19 @@
       border-bottom: 1px solid var(--border);
       position: sticky;
       top: 0;
-      z-index: 20;
+      z-index: 30;
+      transition: background-color 0.25s ease, border-color 0.25s ease;
+    }
+
+    .topbar.is-drifted {
+      background-color: var(--red-bg);
+      border-bottom-color: var(--red-border);
     }
 
     .topbar-inner {
-      max-width: 1160px;
+      max-width: 1200px;
       margin: 0 auto;
-      padding: 0.9rem 1.5rem;
+      padding: 0.85rem 1.5rem;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -104,7 +112,7 @@
     .topbar-right {
       display: flex;
       align-items: center;
-      gap: 0.75rem;
+      gap: 0.65rem;
       flex-wrap: wrap;
     }
 
@@ -116,6 +124,23 @@
       border: 1px solid var(--border);
       padding: 0.35rem 0.7rem;
       border-radius: 8px;
+    }
+
+    .score-chip {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 0.35rem 0.7rem;
+      border-radius: 8px;
+      background-color: var(--green-bg);
+      border: 1px solid var(--green-border);
+      color: var(--green-text);
+    }
+
+    .score-chip.is-drifted {
+      background-color: var(--red-bg);
+      border-color: var(--red-border);
+      color: var(--red-text);
     }
 
     .status-pill {
@@ -165,12 +190,12 @@
 
     /* Main Container */
     .container {
-      max-width: 1160px;
+      max-width: 1200px;
       margin: 0 auto;
-      padding: 1.75rem 1.5rem 3rem;
+      padding: 1.5rem 1.5rem 3rem;
       display: flex;
       flex-direction: column;
-      gap: 1.5rem;
+      gap: 1.35rem;
     }
 
     .card {
@@ -187,26 +212,124 @@
       box-shadow: var(--shadow-sm);
     }
 
-    .section-head {
+    /* Live Fleet Node Switcher */
+    .switcher-bar {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 0.75rem;
-      margin-bottom: 0.75rem;
+      gap: 1rem;
+      flex-wrap: wrap;
+      padding: 0.75rem 1rem;
+      background-color: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+
+    .tab-group {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
       flex-wrap: wrap;
     }
 
-    .section-label {
-      font-size: 0.75rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      color: var(--text-muted);
+    .fleet-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.55rem 0.95rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background-color: var(--bg-white);
+      color: var(--text-body);
+      font-family: var(--font-sans);
+      font-size: 0.825rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
     }
 
-    /* Control Hero Banner */
+    .fleet-tab:hover {
+      border-color: var(--blue-border);
+      color: var(--text-primary);
+    }
+
+    .fleet-tab.is-active {
+      background-color: var(--blue);
+      border-color: var(--blue);
+      color: #FFFFFF;
+    }
+
+    .fleet-tab .tab-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background-color: var(--green);
+    }
+
+    .fleet-tab.is-active .tab-dot {
+      background-color: #A7F3D0;
+    }
+
+    .nagios-link-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.5rem 0.9rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background-color: var(--bg-white);
+      color: var(--blue);
+      font-size: 0.8125rem;
+      font-weight: 600;
+      text-decoration: none;
+    }
+
+    .nagios-link-btn:hover {
+      background-color: var(--blue-bg);
+      border-color: var(--blue-border);
+    }
+
+    /* Drift Alert Banner */
+    .drift-banner {
+      padding: 1rem 1.35rem;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background-color: var(--green-bg);
+      border-color: var(--green-border);
+      color: var(--green-text);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+      transition: all 0.25s ease;
+    }
+
+    .drift-banner.is-drifted {
+      background-color: var(--red-bg);
+      border-color: var(--red-border);
+      color: var(--red-text);
+    }
+
+    .drift-banner.is-offline {
+      background-color: var(--amber-bg);
+      border-color: var(--amber-border);
+      color: var(--amber-text);
+    }
+
+    .drift-banner strong {
+      display: block;
+      font-size: 0.95rem;
+      margin-bottom: 0.15rem;
+    }
+
+    .drift-banner span {
+      font-size: 0.825rem;
+    }
+
+    /* Hero Control Panel */
     .hero-panel {
-      padding: 1.4rem 1.6rem;
+      padding: 1.35rem 1.5rem;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -215,31 +338,31 @@
     }
 
     .hero-info h1 {
-      font-size: 1.375rem;
+      font-size: 1.3rem;
       font-weight: 700;
       color: var(--text-primary);
       letter-spacing: -0.025em;
-      margin-bottom: 0.3rem;
+      margin-bottom: 0.25rem;
     }
 
     .hero-info p {
-      font-size: 0.9rem;
+      font-size: 0.88rem;
       color: var(--text-body);
-      max-width: 610px;
+      max-width: 580px;
     }
 
     .hero-meta-row {
       display: flex;
       align-items: center;
-      gap: 0.6rem;
-      margin-top: 0.75rem;
+      gap: 0.55rem;
+      margin-top: 0.7rem;
       flex-wrap: wrap;
     }
 
     .meta-tag {
       font-family: var(--font-mono);
       font-size: 0.75rem;
-      padding: 0.25rem 0.6rem;
+      padding: 0.24rem 0.6rem;
       border-radius: 6px;
       background-color: var(--bg-white);
       border: 1px solid var(--border);
@@ -256,18 +379,18 @@
     .hero-actions {
       display: flex;
       align-items: center;
-      gap: 0.75rem;
+      gap: 0.6rem;
       flex-wrap: wrap;
     }
 
     .btn {
       display: inline-flex;
       align-items: center;
-      gap: 0.45rem;
-      padding: 0.625rem 1.05rem;
+      gap: 0.4rem;
+      padding: 0.58rem 0.95rem;
       border-radius: 8px;
       font-family: var(--font-sans);
-      font-size: 0.85rem;
+      font-size: 0.825rem;
       font-weight: 600;
       cursor: pointer;
       border: 1px solid transparent;
@@ -299,7 +422,42 @@
       background-color: var(--bg-subtle);
     }
 
-    /* Live Telemetry Bars Grid */
+    .btn-danger {
+      background-color: var(--red);
+      color: #FFFFFF;
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      background-color: var(--red-dark);
+    }
+
+    .btn-heal {
+      background-color: var(--green);
+      color: #FFFFFF;
+    }
+
+    .btn-heal:hover:not(:disabled) {
+      background-color: #059669;
+    }
+
+    /* Live Metrics Grid */
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin-bottom: 0.65rem;
+      flex-wrap: wrap;
+    }
+
+    .section-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+    }
+
     .metrics-grid {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -307,10 +465,10 @@
     }
 
     .metric-card {
-      padding: 1.2rem 1.3rem;
+      padding: 1.15rem 1.25rem;
       display: flex;
       flex-direction: column;
-      gap: 0.6rem;
+      gap: 0.55rem;
     }
 
     .metric-top {
@@ -330,7 +488,7 @@
 
     .metric-pct {
       font-family: var(--font-mono);
-      font-size: 1.35rem;
+      font-size: 1.32rem;
       font-weight: 700;
       color: var(--text-primary);
       line-height: 1.2;
@@ -338,7 +496,7 @@
 
     .metric-sub {
       font-family: var(--font-mono);
-      font-size: 0.75rem;
+      font-size: 0.74rem;
       color: var(--text-muted);
     }
 
@@ -356,7 +514,7 @@
       width: 0%;
       border-radius: 999px;
       background-color: var(--blue);
-      transition: width 0.45s ease, background-color 0.3s ease;
+      transition: width 0.4s ease, background-color 0.3s ease;
     }
 
     .progress-fill.is-high {
@@ -371,7 +529,33 @@
       background-color: var(--green);
     }
 
-    /* Facter & Service Status Grid */
+    /* Time-Series Chart Card */
+    .chart-card {
+      padding: 1.2rem 1.4rem;
+    }
+
+    .chart-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin-bottom: 0.9rem;
+      flex-wrap: wrap;
+    }
+
+    .chart-head h2 {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .chart-wrap {
+      position: relative;
+      height: 220px;
+      width: 100%;
+    }
+
+    /* Two-column Identity + Systemd */
     .two-col {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -379,14 +563,14 @@
     }
 
     .panel-box {
-      padding: 1.25rem 1.4rem;
+      padding: 1.2rem 1.35rem;
     }
 
     .panel-title {
       font-size: 0.95rem;
       font-weight: 700;
       color: var(--text-primary);
-      margin-bottom: 0.9rem;
+      margin-bottom: 0.85rem;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -395,7 +579,7 @@
     .kv-list {
       display: flex;
       flex-direction: column;
-      gap: 0.65rem;
+      gap: 0.6rem;
     }
 
     .kv-row {
@@ -403,9 +587,9 @@
       align-items: center;
       justify-content: space-between;
       gap: 1rem;
-      padding-bottom: 0.55rem;
+      padding-bottom: 0.5rem;
       border-bottom: 1px solid var(--border-soft);
-      font-size: 0.85rem;
+      font-size: 0.84rem;
     }
 
     .kv-row:last-child {
@@ -420,7 +604,7 @@
 
     .kv-val {
       font-family: var(--font-mono);
-      font-size: 0.8125rem;
+      font-size: 0.8rem;
       font-weight: 600;
       color: var(--text-primary);
       text-align: right;
@@ -430,14 +614,14 @@
     .svc-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 0.65rem;
+      gap: 0.6rem;
     }
 
     .svc-item {
       background-color: var(--bg-white);
       border: 1px solid var(--border);
       border-radius: 8px;
-      padding: 0.65rem 0.8rem;
+      padding: 0.62rem 0.78rem;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -446,15 +630,15 @@
 
     .svc-name {
       font-family: var(--font-mono);
-      font-size: 0.8rem;
+      font-size: 0.78rem;
       font-weight: 600;
       color: var(--text-primary);
     }
 
     .svc-badge {
-      font-size: 0.72rem;
-      font-weight: 600;
-      padding: 0.15rem 0.5rem;
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 0.14rem 0.48rem;
       border-radius: 999px;
       background-color: var(--green-bg);
       color: var(--green-text);
@@ -468,7 +652,7 @@
       border-color: var(--red-border);
     }
 
-    /* Tables (Fleet & Audit Log) */
+    /* Tables */
     .table-wrap {
       overflow-x: auto;
     }
@@ -501,7 +685,7 @@
     }
 
     table.data-table th {
-      padding: 0.7rem 1.4rem;
+      padding: 0.68rem 1.4rem;
       font-size: 0.6875rem;
       font-weight: 700;
       text-transform: uppercase;
@@ -512,11 +696,11 @@
     }
 
     table.data-table td {
-      padding: 0.85rem 1.4rem;
-      font-size: 0.85rem;
+      padding: 0.82rem 1.4rem;
+      font-size: 0.84rem;
       color: var(--text-body);
       border-bottom: 1px solid var(--border-soft);
-      vertical-align: middle;
+      vertical-align: top;
     }
 
     table.data-table tr:last-child td {
@@ -525,8 +709,10 @@
 
     .mono {
       font-family: var(--font-mono);
-      font-size: 0.8rem;
+      font-size: 0.78rem;
       color: var(--text-primary);
+      white-space: pre-wrap;
+      word-break: break-word;
     }
 
     .node-link {
@@ -571,9 +757,8 @@
       border-color: var(--blue-border);
     }
 
-    /* Footer */
     .footer {
-      max-width: 1160px;
+      max-width: 1200px;
       margin: 0 auto;
       padding: 1.25rem 1.5rem 2.25rem;
       border-top: 1px solid var(--border);
@@ -606,7 +791,7 @@
   </style>
 </head>
 <body>
-  <header class="topbar">
+  <header class="topbar" id="topbar">
     <div class="topbar-inner">
       <div class="brand-group">
         <div class="brand-logo" aria-hidden="true">
@@ -617,12 +802,13 @@
         </div>
         <div>
           <div class="brand-title">AegisOps Control Center</div>
-          <div class="brand-subtitle">Real-Time DevOps &amp; Security Operations Platform</div>
+          <div class="brand-subtitle">Chaos Engineering, Hybrid Fleet &amp; Self-Healing Platform</div>
         </div>
       </div>
 
       <div class="topbar-right">
         <span class="poll-chip" id="last-polled">Last Polled: Connecting...</span>
+        <span class="score-chip" id="compliance-score-chip">Compliance: 100%</span>
         <div class="status-pill" id="global-status-pill" role="status">
           <span class="dot"></span>
           <span id="global-status-text">All Systems Operational</span>
@@ -632,28 +818,57 @@
   </header>
 
   <main class="container">
-    <!-- Hero Operations Control Banner -->
+    <!-- Live Fleet Node Switcher -->
+    <section class="switcher-bar" aria-label="Live Fleet Node Switcher">
+      <div class="tab-group">
+        <button type="button" class="fleet-tab is-active" id="tab-aws" data-node="aws">
+          <span class="tab-dot"></span>
+          AWS Cloud &mdash; web-node (16.178.138.175)
+        </button>
+        <button type="button" class="fleet-tab" id="tab-local" data-node="local">
+          <span class="tab-dot"></span>
+          Local Ubuntu Edge &mdash; local-ubuntu-node (192.168.64.13)
+        </button>
+      </div>
+      <a class="nagios-link-btn" href="http://16.178.141.71/nagios4/" target="_blank" rel="noopener noreferrer">
+        Nagios 4 Monitor (16.178.141.71) &rarr;
+      </a>
+    </section>
+
+    <!-- Compliance & Drift Banner -->
+    <section class="drift-banner" id="drift-banner" aria-live="polite">
+      <div>
+        <strong id="drift-banner-title">Policy Enforcement Active &bull; Zero Configuration Drift</strong>
+        <span id="drift-banner-detail">/var/www/html/managed_policy.conf and SSH hardening match Puppet desired state.</span>
+      </div>
+      <span class="mono" id="active-node-label">Target: web-node (16.178.138.175)</span>
+    </section>
+
+    <!-- Hero Chaos & Self-Heal Controls -->
     <section class="card hero-panel" aria-label="Operations Controls">
       <div class="hero-info">
-        <h1>Live Infrastructure Telemetry &amp; Security Ops</h1>
-        <p>Nginx serves static assets and reverse-proxies <code>/api/*</code> to the containerized Python telemetry &amp; CIS audit daemon while Puppet enforces baseline hardening.</p>
+        <h1>Chaos Engineering &amp; Automated Remediation</h1>
+        <p>Inject real configuration drift into <code>/var/www/html/managed_policy.conf</code>, trigger a live 5-second CPU spike, or run Puppet self-healing to remediate drift in real time.</p>
         <div class="hero-meta-row">
-          <span class="meta-tag meta-tag--blue">ap-southeast-2 &bull; Sydney</span>
+          <span class="meta-tag meta-tag--blue" id="region-tag">ap-southeast-2 &bull; Sydney</span>
           <span class="meta-tag" id="ssh-badge">SSH: Checking...</span>
           <span class="meta-tag" id="index-hash-badge">Index SHA-256: Checking...</span>
         </div>
       </div>
 
       <div class="hero-actions">
+        <button type="button" class="btn btn-danger" id="btn-drift">
+          Inject Config Drift
+        </button>
+        <button type="button" class="btn btn-heal" id="btn-heal">
+          Run Puppet Self-Heal
+        </button>
         <button type="button" class="btn btn-primary" id="btn-audit">
           Run Live Security Audit
         </button>
         <button type="button" class="btn btn-secondary" id="btn-stress">
           Trigger 5s CPU Load Test
         </button>
-        <a class="btn btn-secondary" href="http://16.178.141.71/nagios4/" target="_blank" rel="noopener noreferrer">
-          Open Nagios 4 &rarr;
-        </a>
       </div>
     </section>
 
@@ -692,7 +907,7 @@
         <article class="card metric-card">
           <div class="metric-top">
             <span class="metric-title">Root Disk (/)</span>
-            <span class="pill-mini">EBS gp3</span>
+            <span class="pill-mini">Storage</span>
           </div>
           <div class="metric-pct" id="disk-pct">--%</div>
           <div class="progress-track">
@@ -715,25 +930,40 @@
       </div>
     </section>
 
-    <!-- Facter Telemetry + Live Systemd Services -->
+    <!-- Rolling 60-Second CPU & Memory Chart -->
+    <section class="card-white chart-card" aria-label="Rolling 60-second CPU and Memory Chart">
+      <div class="chart-head">
+        <h2>Rolling 60-Second CPU &amp; Memory Utilization</h2>
+        <span class="mono" id="chart-subtitle">Sampling every 3s (20-point window)</span>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="telemetryChart"></canvas>
+      </div>
+    </section>
+
+    <!-- Node Identity + Live Systemd Services -->
     <section class="two-col" aria-label="Node Identity and Services">
       <article class="card panel-box">
         <div class="panel-title">
-          <span>Puppet Facter Identity</span>
+          <span>Active Node Identity (Facter &amp; Live Host)</span>
           <span class="pill-mini is-blue">class web_hardening</span>
         </div>
         <div class="kv-list">
           <div class="kv-row">
-            <span class="kv-key">Node Hostname</span>
+            <span class="kv-key">Facter Hostname (Rendered)</span>
             <span class="kv-val"><%= $facts['networking']['hostname'] %></span>
           </div>
           <div class="kv-row">
-            <span class="kv-key">Private IP Address</span>
+            <span class="kv-key">Facter IP (Rendered)</span>
             <span class="kv-val"><%= $facts['networking']['ip'] %></span>
           </div>
           <div class="kv-row">
-            <span class="kv-key">Operating System</span>
-            <span class="kv-val"><%= $facts['os']['distro']['description'] %></span>
+            <span class="kv-key">Active Target Hostname</span>
+            <span class="kv-val" id="live-host-name">--</span>
+          </div>
+          <div class="kv-row">
+            <span class="kv-key">Active Target OS</span>
+            <span class="kv-val" id="live-host-os"><%= $facts['os']['distro']['description'] %></span>
           </div>
           <div class="kv-row">
             <span class="kv-key">API Container ID</span>
@@ -768,53 +998,11 @@
       </article>
     </section>
 
-    <!-- Hybrid Fleet Inventory Panel -->
-    <section class="card-white table-wrap" aria-label="Hybrid Fleet Inventory">
-      <div class="table-head">
-        <h2>Hybrid Fleet Inventory</h2>
-        <span>3 managed nodes across AWS ap-southeast-2 &amp; local hybrid environment</span>
-      </div>
-      <table class="data-table">
-        <thead>
-          <tr>
-            <th>Node Name</th>
-            <th>Environment</th>
-            <th>IP Address</th>
-            <th>Workloads &amp; Roles</th>
-            <th>Endpoint / Console</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td class="mono"><strong>web-node</strong></td>
-            <td><span class="pill-mini is-blue">AWS EC2 (t3.micro)</span></td>
-            <td class="mono">16.178.138.175</td>
-            <td>Nginx Proxy, Puppet Hardening, Docker API (:8080), NRPE</td>
-            <td><a class="node-link" href="/api/telemetry" target="_blank" rel="noopener noreferrer">/api/telemetry</a></td>
-          </tr>
-          <tr>
-            <td class="mono"><strong>monitor-node</strong></td>
-            <td><span class="pill-mini is-blue">AWS EC2 (t3.micro)</span></td>
-            <td class="mono">16.178.141.71</td>
-            <td>Nagios 4 Server, Apache2 CGI, NRPE Poller</td>
-            <td><a class="node-link" href="http://16.178.141.71/nagios4/" target="_blank" rel="noopener noreferrer">http://16.178.141.71/nagios4/</a></td>
-          </tr>
-          <tr>
-            <td class="mono"><strong>local-ubuntu-node</strong></td>
-            <td><span class="pill-mini">Hybrid Edge VM</span></td>
-            <td class="mono">192.168.64.13</td>
-            <td>Local Staging / Hybrid Verification Target</td>
-            <td class="mono">SSH / Ansible Ready</td>
-          </tr>
-        </tbody>
-      </table>
-    </section>
-
     <!-- Operations & Incident Audit Log -->
     <section class="card-white table-wrap" aria-label="Operations and Incident Audit Log">
       <div class="table-head">
         <h2>Operations &amp; Incident Audit Log</h2>
-        <span id="audit-summary-text">Click &ldquo;Run Live Security Audit&rdquo; or &ldquo;Trigger 5s CPU Load Test&rdquo; to record live events</span>
+        <span id="audit-summary-text">Live chaos, Puppet remediation, and CIS audit events appear here</span>
       </div>
       <table class="data-table">
         <thead>
@@ -822,7 +1010,7 @@
             <th>Timestamp (UTC)</th>
             <th>Control / Event</th>
             <th>Result</th>
-            <th>Verification Detail</th>
+            <th>Details / Puppet Output</th>
           </tr>
         </thead>
         <tbody id="audit-log-body">
@@ -830,7 +1018,7 @@
             <td class="mono">--:--:--</td>
             <td>Telemetry Stream Initialized</td>
             <td><span class="pill-mini is-blue">READY</span></td>
-            <td>Waiting for first live telemetry sample from <code>/api/telemetry</code>...</td>
+            <td class="mono">Connecting to /api/telemetry...</td>
           </tr>
         </tbody>
       </table>
@@ -838,19 +1026,31 @@
   </main>
 
   <footer class="footer">
-    <span>AegisOps Real-Time Operations Control Center &bull; INT333 Automated Cloud Infrastructure</span>
+    <span>AegisOps Hybrid Chaos &amp; Self-Healing Control Center &bull; INT333</span>
     <span>Terraform + Ansible + Puppet + Docker + Nagios 4</span>
   </footer>
 
   <script>
     (function () {
+      var activeNode = window.location.hostname === "192.168.64.13" ? "local" : "aws";
       var uptimeSeconds = null;
-      var pollTimer = null;
       var firstTelemetryLogged = false;
+      var directLocalReachable = window.location.hostname === "192.168.64.13";
 
+      var elTopbar = document.getElementById("topbar");
       var elLastPolled = document.getElementById("last-polled");
+      var elScoreChip = document.getElementById("compliance-score-chip");
       var elGlobalPill = document.getElementById("global-status-pill");
       var elGlobalText = document.getElementById("global-status-text");
+
+      var elTabAws = document.getElementById("tab-aws");
+      var elTabLocal = document.getElementById("tab-local");
+      var elDriftBanner = document.getElementById("drift-banner");
+      var elDriftTitle = document.getElementById("drift-banner-title");
+      var elDriftDetail = document.getElementById("drift-banner-detail");
+      var elActiveNodeLabel = document.getElementById("active-node-label");
+      var elRegionTag = document.getElementById("region-tag");
+
       var elSshBadge = document.getElementById("ssh-badge");
       var elIndexBadge = document.getElementById("index-hash-badge");
       var elLoadAvg = document.getElementById("loadavg-text");
@@ -870,13 +1070,99 @@
 
       var elUptime = document.getElementById("uptime-text");
       var elPortsSub = document.getElementById("ports-sub");
+      var elLiveHostName = document.getElementById("live-host-name");
+      var elLiveHostOs = document.getElementById("live-host-os");
       var elContainerHost = document.getElementById("api-container-host");
       var elSvcSummary = document.getElementById("svc-summary-pill");
 
+      var elBtnDrift = document.getElementById("btn-drift");
+      var elBtnHeal = document.getElementById("btn-heal");
       var elBtnAudit = document.getElementById("btn-audit");
       var elBtnStress = document.getElementById("btn-stress");
       var elAuditSummary = document.getElementById("audit-summary-text");
       var elAuditBody = document.getElementById("audit-log-body");
+
+      // Rolling 60s Chart.js setup (20 samples @ 3s)
+      var chartLabels = [];
+      var cpuSeries = [];
+      var memSeries = [];
+      var telemetryChart = null;
+
+      if (typeof Chart !== "undefined") {
+        var ctx = document.getElementById("telemetryChart").getContext("2d");
+        telemetryChart = new Chart(ctx, {
+          type: "line",
+          data: {
+            labels: chartLabels,
+            datasets: [
+              {
+                label: "CPU %",
+                data: cpuSeries,
+                borderColor: "#2563EB",
+                backgroundColor: "rgba(37, 99, 235, 0.10)",
+                borderWidth: 2,
+                tension: 0.25,
+                fill: true,
+                pointRadius: 2
+              },
+              {
+                label: "Memory %",
+                data: memSeries,
+                borderColor: "#10B981",
+                backgroundColor: "rgba(16, 185, 129, 0.08)",
+                borderWidth: 2,
+                tension: 0.25,
+                fill: true,
+                pointRadius: 2
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: { duration: 250 },
+            scales: {
+              y: {
+                min: 0,
+                max: 100,
+                ticks: { callback: function (v) { return v + "%"; } },
+                grid: { color: "#EEF2F6" }
+              },
+              x: {
+                grid: { display: false }
+              }
+            },
+            plugins: {
+              legend: {
+                position: "top",
+                align: "end"
+              }
+            }
+          }
+        });
+      }
+
+      function pushChartPoint(cpuVal, memVal) {
+        if (!telemetryChart) return;
+        var label = new Date().toLocaleTimeString([], { hour12: false });
+        chartLabels.push(label);
+        cpuSeries.push(cpuVal);
+        memSeries.push(memVal);
+        if (chartLabels.length > 20) {
+          chartLabels.shift();
+          cpuSeries.shift();
+          memSeries.shift();
+        }
+        telemetryChart.update();
+      }
+
+      function resetChart() {
+        if (!telemetryChart) return;
+        chartLabels.length = 0;
+        cpuSeries.length = 0;
+        memSeries.length = 0;
+        telemetryChart.update();
+      }
 
       function formatUptime(totalSec) {
         var s = Math.max(0, Math.floor(totalSec));
@@ -913,6 +1199,14 @@
         }
       }
 
+      function shortUtcTime(iso) {
+        try {
+          return new Date(iso || Date.now()).toISOString().slice(11, 19) + " UTC";
+        } catch (e) {
+          return new Date().toISOString().slice(11, 19) + " UTC";
+        }
+      }
+
       function appendLogRow(timestamp, title, statusText, statusClass, detail) {
         if (elAuditBody.rows.length === 1 && elAuditBody.rows[0].cells[0].textContent === "--:--:--") {
           elAuditBody.innerHTML = "";
@@ -924,8 +1218,9 @@
         tdTime.textContent = timestamp;
 
         var tdTitle = document.createElement("td");
-        tdTitle.innerHTML = "<strong></strong>";
-        tdTitle.firstChild.textContent = title;
+        var strong = document.createElement("strong");
+        strong.textContent = title;
+        tdTitle.appendChild(strong);
 
         var tdStatus = document.createElement("td");
         var span = document.createElement("span");
@@ -943,21 +1238,54 @@
         tr.appendChild(tdDetail);
 
         elAuditBody.insertBefore(tr, elAuditBody.firstChild);
-        while (elAuditBody.rows.length > 20) {
+        while (elAuditBody.rows.length > 25) {
           elAuditBody.removeChild(elAuditBody.lastChild);
         }
       }
 
-      function shortUtcTime(iso) {
-        try {
-          return new Date(iso).toISOString().slice(11, 19) + " UTC";
-        } catch (e) {
-          return new Date().toISOString().slice(11, 19) + " UTC";
+      function getApiBase() {
+        if (activeNode === "aws") {
+          return window.location.hostname === "192.168.64.13" ? "http://16.178.138.175" : "";
+        }
+        if (window.location.hostname === "192.168.64.13") {
+          return "";
+        }
+        return directLocalReachable ? "http://192.168.64.13" : "";
+      }
+
+      function syncTabsUi() {
+        elTabAws.classList.toggle("is-active", activeNode === "aws");
+        elTabLocal.classList.toggle("is-active", activeNode === "local");
+        if (activeNode === "aws") {
+          elActiveNodeLabel.textContent = "Target: web-node (16.178.138.175)";
+          elRegionTag.textContent = "ap-southeast-2 • Sydney (AWS)";
+        } else {
+          elActiveNodeLabel.textContent = "Target: local-ubuntu-node (192.168.64.13)";
+          elRegionTag.textContent = "Hybrid Edge • Local Ubuntu VM";
         }
       }
 
       function renderTelemetry(data) {
         elLastPolled.textContent = "Last Polled: " + new Date().toLocaleTimeString();
+
+        if (data.reachable === false) {
+          uptimeSeconds = null;
+          elUptime.textContent = "LAN Only";
+          elGlobalPill.classList.remove("is-err");
+          elGlobalPill.classList.add("is-warn");
+          elGlobalText.textContent = "Local VM Proxy Timeout";
+          elTopbar.classList.remove("is-drifted");
+          elDriftBanner.classList.remove("is-drifted");
+          elDriftBanner.classList.add("is-offline");
+          elDriftTitle.textContent = "Local Ubuntu Edge (192.168.64.13) Unreachable from AWS";
+          elDriftDetail.textContent = data.error + " — Open http://192.168.64.13/ directly on your host machine.";
+          elScoreChip.textContent = "Compliance: --";
+          elLiveHostName.textContent = "local-ubuntu-node";
+          elLiveHostOs.textContent = "Ubuntu 24.04 LTS (Local VM)";
+          return;
+        }
+
+        elDriftBanner.classList.remove("is-offline");
 
         var cpuPct = data.cpu.percent;
         elCpuCores.textContent = data.cpu.cores + " vCPU";
@@ -977,7 +1305,11 @@
         uptimeSeconds = data.uptime.seconds;
         elUptime.textContent = formatUptime(uptimeSeconds);
         elPortsSub.textContent = "Listening Ports: " + (data.security.listening_ports.join(", ") || "--");
+        elLiveHostName.textContent = data.host_hostname || "--";
+        elLiveHostOs.textContent = data.os || "--";
         elContainerHost.textContent = data.hostname || "--";
+
+        pushChartPoint(cpuPct, data.memory.percent);
 
         var svcs = data.services || {};
         updateServiceBadge("svc-nginx", svcs["nginx"] || "unknown");
@@ -988,16 +1320,29 @@
         var allActive = ["nginx", "docker", "ssh", "nagios-nrpe-server"].every(function (k) {
           return svcs[k] === "active";
         });
-
         elSvcSummary.textContent = allActive ? "4 / 4 Active" : "Degraded";
         elSvcSummary.className = allActive ? "pill-mini" : "pill-mini is-fail";
 
+        var drifted = Boolean(data.drift_detected);
+        var score = typeof data.compliance_score === "number" ? data.compliance_score : (drifted ? 83 : 100);
+        elScoreChip.textContent = "Compliance: " + score + "%";
+        elScoreChip.classList.toggle("is-drifted", drifted);
+        elTopbar.classList.toggle("is-drifted", drifted);
+        elDriftBanner.classList.toggle("is-drifted", drifted);
+
         elGlobalPill.classList.remove("is-warn", "is-err");
-        if (allActive && data.security.ssh.compliant) {
+        if (drifted) {
+          elGlobalPill.classList.add("is-err");
+          elGlobalText.textContent = "DRIFT DETECTED";
+          elDriftTitle.textContent = "DRIFT DETECTED — Unauthorized Change in /var/www/html/managed_policy.conf";
+          elDriftDetail.textContent = "Compliance dropped to " + score + "%. Click \"Run Puppet Self-Heal\" to remediate immediately.";
+        } else if (allActive) {
           elGlobalText.textContent = data.stress_active ? "Operational (CPU Stress Test)" : "All Systems Operational";
+          elDriftTitle.textContent = "Policy Enforcement Active • Zero Configuration Drift";
+          elDriftDetail.textContent = "/var/www/html/managed_policy.conf and SSH hardening match Puppet desired state.";
         } else {
           elGlobalPill.classList.add("is-warn");
-          elGlobalText.textContent = "Attention Required";
+          elGlobalText.textContent = "Service Degraded";
         }
 
         elSshBadge.textContent = "SSH: " + (data.security.ssh.compliant ? "PermitRootLogin no" : "Non-Compliant");
@@ -1007,16 +1352,48 @@
           firstTelemetryLogged = true;
           appendLogRow(
             shortUtcTime(data.timestamp),
-            "Live Telemetry Connected",
+            "Live Telemetry Connected (" + (data.host_hostname || activeNode) + ")",
             "PASS",
             "",
-            "CPU " + cpuPct.toFixed(1) + "% | RAM " + data.memory.used_mb + "/" + data.memory.total_mb + " MB | Services 4/4 active"
+            "CPU " + cpuPct.toFixed(1) + "% | RAM " + data.memory.used_mb + "/" + data.memory.total_mb + " MB | Compliance " + score + "%"
           );
         }
       }
 
       function fetchTelemetry() {
-        fetch("/api/telemetry", { cache: "no-store" })
+        if (activeNode === "local" && window.location.hostname !== "192.168.64.13") {
+          fetch("/api/node/local", { cache: "no-store" })
+            .then(function (res) { return res.json(); })
+            .then(function (data) {
+              if (data.reachable !== false) {
+                directLocalReachable = false;
+                renderTelemetry(data);
+                return;
+              }
+              return fetch("http://192.168.64.13/api/telemetry", { cache: "no-store" })
+                .then(function (r) {
+                  if (!r.ok) throw new Error("HTTP " + r.status);
+                  return r.json();
+                })
+                .then(function (directData) {
+                  directLocalReachable = true;
+                  renderTelemetry(directData);
+                })
+                .catch(function () {
+                  directLocalReachable = false;
+                  renderTelemetry(data);
+                });
+            })
+            .catch(function (err) {
+              elGlobalPill.classList.add("is-err");
+              elGlobalText.textContent = "Telemetry API Unreachable";
+              elLastPolled.textContent = "Poll Failed: " + err.message;
+            });
+          return;
+        }
+
+        var url = getApiBase() + "/api/telemetry";
+        fetch(url, { cache: "no-store" })
           .then(function (res) {
             if (!res.ok) throw new Error("HTTP " + res.status);
             return res.json();
@@ -1030,10 +1407,77 @@
           });
       }
 
+      function switchNode(target) {
+        if (activeNode === target) return;
+        activeNode = target;
+        firstTelemetryLogged = false;
+        resetChart();
+        syncTabsUi();
+        fetchTelemetry();
+      }
+
+      elTabAws.addEventListener("click", function () { switchNode("aws"); });
+      elTabLocal.addEventListener("click", function () { switchNode("local"); });
+
+      elBtnDrift.addEventListener("click", function () {
+        elBtnDrift.disabled = true;
+        elBtnDrift.textContent = "Injecting Drift...";
+        fetch(getApiBase() + "/api/drift", { method: "POST" })
+          .then(function (res) {
+            if (!res.ok) throw new Error("HTTP " + res.status);
+            return res.json();
+          })
+          .then(function (resData) {
+            appendLogRow(
+              shortUtcTime(resData.timestamp),
+              "Chaos Drift Injected",
+              "DRIFT DETECTED",
+              "is-fail",
+              resData.message + " (Score: " + resData.compliance_score + "%)"
+            );
+            fetchTelemetry();
+          })
+          .catch(function (err) {
+            appendLogRow(shortUtcTime(), "Chaos Drift Injection", "FAIL", "is-fail", err.message);
+          })
+          .finally(function () {
+            elBtnDrift.disabled = false;
+            elBtnDrift.textContent = "Inject Config Drift";
+          });
+      });
+
+      elBtnHeal.addEventListener("click", function () {
+        elBtnHeal.disabled = true;
+        elBtnHeal.textContent = "Running Puppet Apply...";
+        fetch(getApiBase() + "/api/heal", { method: "POST" })
+          .then(function (res) {
+            if (!res.ok) throw new Error("HTTP " + res.status);
+            return res.json();
+          })
+          .then(function (resData) {
+            var ok = resData.status === "SELF_HEALED";
+            appendLogRow(
+              shortUtcTime(resData.timestamp),
+              "Puppet Self-Heal Remediation",
+              resData.status,
+              ok ? "" : "is-fail",
+              resData.puppet_output || resData.message
+            );
+            fetchTelemetry();
+          })
+          .catch(function (err) {
+            appendLogRow(shortUtcTime(), "Puppet Self-Heal", "FAIL", "is-fail", err.message);
+          })
+          .finally(function () {
+            elBtnHeal.disabled = false;
+            elBtnHeal.textContent = "Run Puppet Self-Heal";
+          });
+      });
+
       elBtnAudit.addEventListener("click", function () {
         elBtnAudit.disabled = true;
         elBtnAudit.textContent = "Running Audit...";
-        fetch("/api/audit", { method: "POST" })
+        fetch(getApiBase() + "/api/audit", { method: "POST" })
           .then(function (res) {
             if (!res.ok) throw new Error("HTTP " + res.status);
             return res.json();
@@ -1060,7 +1504,7 @@
       elBtnStress.addEventListener("click", function () {
         elBtnStress.disabled = true;
         elBtnStress.textContent = "Running 5s CPU Load...";
-        fetch("/api/stress", { method: "POST" })
+        fetch(getApiBase() + "/api/stress", { method: "POST" })
           .then(function (res) {
             if (!res.ok) throw new Error("HTTP " + res.status);
             return res.json();
@@ -1096,8 +1540,9 @@
         }
       }, 1000);
 
+      syncTabsUi();
       fetchTelemetry();
-      pollTimer = setInterval(fetchTelemetry, 3000);
+      setInterval(fetchTelemetry, 3000);
     })();
   </script>
 </body>

@@ -14,8 +14,8 @@
         - common
         - base
 
-- name: Play 2 - Configure Web Node with Nginx, Puppet hardening, and NRPE
-  hosts: webservers
+- name: Play 2 - Configure Web & Hybrid Nodes with Nginx, Puppet hardening, Docker, and NRPE
+  hosts: webservers:hybrid_nodes
   become: true
   gather_facts: true
   vars:

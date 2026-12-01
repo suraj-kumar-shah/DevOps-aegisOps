@@ -4,6 +4,9 @@ monitor-node ansible_host=203.0.113.10 private_ip=10.0.1.10
 [webservers]
 web-node ansible_host=203.0.113.20 private_ip=10.0.1.20
 
+[hybrid_nodes]
+local-ubuntu-node ansible_host=192.168.64.13 ansible_user=kaliubuntu
+
 [all:vars]
 ansible_user=ubuntu
 ansible_ssh_private_key_file=../int333-key.pem

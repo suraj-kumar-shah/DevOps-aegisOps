@@ -1,4 +1,4 @@
-"""Real-time DevOps telemetry, CIS audit, and CPU stress API for AegisOps."""
+"""Real-time DevOps telemetry, CIS audit, chaos drift, Puppet self-heal, and hybrid proxy API."""
 
 from datetime import datetime, timezone
 import glob
@@ -13,9 +13,20 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.error
+import urllib.request
 
 START_TIME = time.monotonic()
 PORT = int(os.environ.get("PORT", "8080"))
+LOCAL_VM_TELEMETRY_URL = os.environ.get("LOCAL_VM_TELEMETRY_URL", "http://192.168.64.13/api/telemetry")
+
+EXPECTED_POLICY_CONTENT = (
+    "# Managed by Puppet (class web_hardening)\n"
+    "AEGISOPS_POLICY_STATE=ENFORCED\n"
+    "SSH_ROOT_LOGIN=disabled\n"
+    "NGINX_PROXY_ACTIVE=true\n"
+    "DRIFT_PROTECTION=enabled\n"
+)
 
 _CPU_LOCK = threading.Lock()
 _LAST_CPU_SAMPLE = None
@@ -29,7 +40,7 @@ SERVICES = ("nginx", "docker", "ssh", "nagios-nrpe-server")
 def host_path(path: str) -> str:
     """Resolve host-mounted path when running inside Docker, falling back to local path."""
     mounted = os.path.join("/host", path.lstrip("/"))
-    if os.path.exists(mounted):
+    if os.path.exists(mounted) or os.path.exists(os.path.dirname(mounted)):
         return mounted
     return path
 
@@ -132,6 +143,32 @@ def get_uptime() -> dict:
     }
 
 
+def get_host_identity() -> dict:
+    """Read real host hostname and OS description when /host/rootfs is mounted."""
+    hostname = socket.gethostname()
+    os_name = "Ubuntu 24.04 LTS"
+    hostname_file = "/host/rootfs/etc/hostname"
+    if os.path.exists(hostname_file):
+        try:
+            with open(hostname_file, "r", encoding="utf-8") as f:
+                val = f.read().strip()
+            if val:
+                hostname = val
+        except OSError:
+            pass
+    os_release = "/host/rootfs/etc/os-release"
+    if os.path.exists(os_release):
+        try:
+            with open(os_release, "r", encoding="utf-8") as f:
+                for line in f:
+                    if line.startswith("PRETTY_NAME="):
+                        os_name = line.split("=", 1)[1].strip().strip('"')
+                        break
+        except OSError:
+            pass
+    return {"hostname": hostname, "os": os_name}
+
+
 def check_proc_fallback(service_name: str) -> str:
     """Check /proc/*/comm when systemctl is unavailable."""
     proc_map = {
@@ -186,7 +223,7 @@ def get_listening_ports() -> list[int]:
             lines = f.readlines()[1:]
         for line in lines:
             cols = line.split()
-            if len(cols) >= 4 and cols[3] == "0A":  # TCP_LISTEN
+            if len(cols) >= 4 and cols[3] == "0A":
                 hex_port = cols[1].split(":")[1]
                 ports.add(int(hex_port, 16))
     except OSError:
@@ -267,6 +304,28 @@ def check_index_integrity() -> dict:
     return result
 
 
+def check_policy_drift() -> dict:
+    """Verify /var/www/html/managed_policy.conf matches Puppet enforced state."""
+    policy_path = host_path("/var/www/html/managed_policy.conf")
+    try:
+        with open(policy_path, "r", encoding="utf-8") as f:
+            content = f.read()
+        drifted = ("UNAUTHORIZED_CHANGE=true" in content) or ("AEGISOPS_POLICY_STATE=ENFORCED" not in content)
+        return {
+            "path": "/var/www/html/managed_policy.conf",
+            "exists": True,
+            "drifted": drifted,
+            "content": content.strip(),
+        }
+    except OSError:
+        return {
+            "path": "/var/www/html/managed_policy.conf",
+            "exists": False,
+            "drifted": True,
+            "content": "FILE_MISSING",
+        }
+
+
 def build_telemetry() -> dict:
     """Collect full real-time node telemetry payload."""
     loadavg = get_loadavg()
@@ -277,15 +336,23 @@ def build_telemetry() -> dict:
     services = get_services_status()
     ssh_check = check_ssh_hardening()
     index_check = check_index_integrity()
+    policy_check = check_policy_drift()
     listening_ports = get_listening_ports()
+    host_ident = get_host_identity()
     now_iso = datetime.now(timezone.utc).isoformat()
+
+    drift_detected = policy_check["drifted"] or (not ssh_check["compliant"]) or (not index_check["exists"])
+    compliance_score = 83 if drift_detected else 100
 
     with _STRESS_LOCK:
         stress_active = time.monotonic() < _STRESS_UNTIL
 
     return {
         "timestamp": now_iso,
+        "reachable": True,
         "hostname": socket.gethostname(),
+        "host_hostname": host_ident["hostname"],
+        "os": host_ident["os"],
         "cpu": {
             "percent": cpu_pct,
             "cores": os.cpu_count() or 1,
@@ -295,6 +362,9 @@ def build_telemetry() -> dict:
         "disk": disk,
         "uptime": uptime,
         "services": services,
+        "drift_detected": drift_detected,
+        "compliance_score": compliance_score,
+        "policy": policy_check,
         "security": {
             "ssh": ssh_check,
             "web_index": index_check,
@@ -304,17 +374,84 @@ def build_telemetry() -> dict:
     }
 
 
+def inject_config_drift() -> dict:
+    """Deliberately corrupt /var/www/html/managed_policy.conf to simulate unauthorized drift."""
+    policy_path = host_path("/var/www/html/managed_policy.conf")
+    os.makedirs(os.path.dirname(policy_path), exist_ok=True)
+    with open(policy_path, "w", encoding="utf-8") as f:
+        f.write("UNAUTHORIZED_CHANGE=true\nMODIFIED_BY=chaos-simulator\n")
+    return {
+        "status": "DRIFT_DETECTED",
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "file": "/var/www/html/managed_policy.conf",
+        "drift_detected": True,
+        "compliance_score": 83,
+        "message": "Injected UNAUTHORIZED_CHANGE=true into /var/www/html/managed_policy.conf",
+    }
+
+
+def run_puppet_self_heal() -> dict:
+    """Execute real Puppet apply via nsenter on the host to remediate configuration drift."""
+    now_iso = datetime.now(timezone.utc).isoformat()
+    cmd = [
+        "nsenter",
+        "-t",
+        "1",
+        "-m",
+        "-u",
+        "-i",
+        "-n",
+        "--",
+        "/usr/bin/puppet",
+        "apply",
+        "--color=false",
+        "--modulepath=/etc/puppetlabs/code/environments/production/modules",
+        "-e",
+        "include web_hardening",
+    ]
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+        output = (proc.stdout + "\n" + proc.stderr).strip()
+        notice_lines = [line for line in output.splitlines() if "Notice:" in line or "Error:" in line]
+        summary_output = "\n".join(notice_lines) if notice_lines else output
+        policy_after = check_policy_drift()
+        healed = (proc.returncode == 0) and (not policy_after["drifted"])
+        return {
+            "status": "SELF_HEALED" if healed else "HEAL_FAILED",
+            "timestamp": now_iso,
+            "returncode": proc.returncode,
+            "drift_detected": policy_after["drifted"],
+            "compliance_score": 83 if policy_after["drifted"] else 100,
+            "puppet_output": summary_output,
+            "message": (
+                "Puppet remediated /var/www/html/managed_policy.conf and verified class web_hardening"
+                if healed
+                else "Puppet self-heal encountered an error"
+            ),
+        }
+    except Exception as exc:
+        return {
+            "status": "HEAL_FAILED",
+            "timestamp": now_iso,
+            "returncode": 1,
+            "drift_detected": check_policy_drift()["drifted"],
+            "compliance_score": 83,
+            "puppet_output": str(exc),
+            "message": f"Failed to execute Puppet self-heal: {exc}",
+        }
+
+
 def run_security_audit() -> dict:
     """Execute a live CIS & configuration compliance audit across SSH, Nginx, Firewall, Puppet, and NRPE."""
     now_iso = datetime.now(timezone.utc).isoformat()
     services = get_services_status()
     ssh_check = check_ssh_hardening()
     index_check = check_index_integrity()
+    policy_check = check_policy_drift()
     ports = get_listening_ports()
 
     checks = []
 
-    # 1. SSH Hardening
     checks.append(
         {
             "id": "CIS-5.2.1",
@@ -325,7 +462,6 @@ def run_security_audit() -> dict:
         }
     )
 
-    # 2. Nginx Service & Reverse Proxy
     nginx_conf_path = host_path("/etc/nginx/sites-available/default")
     proxy_ok = False
     try:
@@ -345,22 +481,20 @@ def run_security_audit() -> dict:
         }
     )
 
-    # 3. Web Content Integrity
     checks.append(
         {
             "id": "PUP-01",
             "category": "Puppet Drift",
-            "control": "Dashboard index.html integrity verified",
-            "status": "PASS" if index_check["exists"] and index_check["puppet_managed"] else "FAIL",
+            "control": "managed_policy.conf & index.html integrity",
+            "status": "PASS" if (not policy_check["drifted"] and index_check["exists"]) else "FAIL",
             "detail": (
-                f"sha256:{index_check['sha256_short']} ({index_check['size_bytes']} bytes)"
-                if index_check["exists"]
-                else "/var/www/html/index.html missing"
+                f"managed_policy=ENFORCED, index sha256:{index_check['sha256_short']}"
+                if not policy_check["drifted"]
+                else f"DRIFT DETECTED in /var/www/html/managed_policy.conf ({policy_check['content']})"
             ),
         }
     )
 
-    # 4. Puppet Manifest Presence
     puppet_manifest = host_path("/etc/puppetlabs/code/environments/production/modules/web_hardening/manifests/init.pp")
     puppet_exists = os.path.exists(puppet_manifest)
     checks.append(
@@ -373,7 +507,6 @@ def run_security_audit() -> dict:
         }
     )
 
-    # 5. Firewall & Listening Ports
     required_ports = [22, 80, 5666, 8080]
     missing_ports = [p for p in required_ports if p not in ports]
     checks.append(
@@ -390,7 +523,6 @@ def run_security_audit() -> dict:
         }
     )
 
-    # 6. Nagios NRPE + Docker Runtime
     nrpe_ok = services.get("nagios-nrpe-server") == "active"
     docker_ok = services.get("docker") == "active"
     checks.append(
@@ -460,17 +592,67 @@ def trigger_cpu_stress(duration: float = 5.0) -> dict:
     }
 
 
+def proxy_local_node() -> dict:
+    """Proxy http://192.168.64.13/api/telemetry with a 2-second timeout fallback."""
+    try:
+        req = urllib.request.Request(LOCAL_VM_TELEMETRY_URL, headers={"Accept": "application/json"})
+        with urllib.request.urlopen(req, timeout=2.0) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        data["proxy_source"] = "live_proxy"
+        return data
+    except Exception as exc:
+        return {
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "reachable": False,
+            "proxy_source": "timeout_fallback",
+            "host_hostname": "local-ubuntu-node",
+            "os": "Ubuntu 24.04 LTS (Local Hybrid VM)",
+            "direct_url": "http://192.168.64.13/",
+            "error": f"Timeout/unreachable from this node to 192.168.64.13 ({exc})",
+            "cpu": {"percent": 0.0, "cores": 2, "load_1m": 0.0, "load_5m": 0.0, "load_15m": 0.0},
+            "memory": {"total_mb": 0, "used_mb": 0, "available_mb": 0, "percent": 0.0},
+            "disk": {"total_gb": 0.0, "used_gb": 0.0, "free_gb": 0.0, "percent": 0.0},
+            "uptime": {"seconds": 0, "formatted": "Offline / LAN Only"},
+            "services": {
+                "nginx": "unknown",
+                "docker": "unknown",
+                "ssh": "unknown",
+                "nagios-nrpe-server": "unknown",
+            },
+            "drift_detected": False,
+            "compliance_score": 0,
+            "security": {
+                "ssh": {"compliant": False, "detail": "Private LAN VM 192.168.64.13"},
+                "web_index": {"sha256_short": "lan-only"},
+                "listening_ports": [],
+            },
+            "stress_active": False,
+        }
+
+
 class AegisOpsHandler(BaseHTTPRequestHandler):
-    """HTTP router for /health, /api/telemetry, /api/audit, and /api/stress."""
+    """HTTP router for health, telemetry, audit, stress, drift, heal, and hybrid proxy."""
+
+    def _send_cors_headers(self) -> None:
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.send_header("Access-Control-Allow-Private-Network", "true")
 
     def _send_json(self, status_code: int, payload: dict) -> None:
         body = json.dumps(payload, indent=2).encode("utf-8")
         self.send_response(status_code)
         self.send_header("Content-Type", "application/json")
         self.send_header("Cache-Control", "no-store")
+        self._send_cors_headers()
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
+
+    def do_OPTIONS(self) -> None:
+        self.send_response(204)
+        self._send_cors_headers()
+        self.end_headers()
 
     def do_GET(self) -> None:
         path = self.path.split("?", 1)[0]
@@ -492,6 +674,10 @@ class AegisOpsHandler(BaseHTTPRequestHandler):
             self._send_json(200, build_telemetry())
             return
 
+        if path == "/api/node/local":
+            self._send_json(200, proxy_local_node())
+            return
+
         self._send_json(404, {"error": "Not Found", "path": path})
 
     def do_POST(self) -> None:
@@ -502,6 +688,14 @@ class AegisOpsHandler(BaseHTTPRequestHandler):
 
         if path == "/api/stress":
             self._send_json(200, trigger_cpu_stress(5.0))
+            return
+
+        if path == "/api/drift":
+            self._send_json(200, inject_config_drift())
+            return
+
+        if path == "/api/heal":
+            self._send_json(200, run_puppet_self_heal())
             return
 
         self._send_json(404, {"error": "Not Found", "path": path})
