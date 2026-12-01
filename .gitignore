@@ -16,3 +16,7 @@ ansible/inventory.ini
 .DS_Store
 .vscode/
 .idea/
+
+# Python Bytecode
+__pycache__/
+*.py[cod]
